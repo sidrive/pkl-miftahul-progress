@@ -3135,3 +3135,22 @@ yang salah itu letak `]` ini yang salah, harusnya dia terletak disamping `[...ne
 link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?node-id=0-1&p=f&t=jVs4Qe0EqDbx3maf-0]
 - **Kesulitan:** ---
 <!-- ENTRY END -->
+
+---
+
+## 2026-11-30 // Minggu 4
+
+<!-- Pengerjaan task minggu ke 3 disini -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4
+- **Status:** done
+- **Capaian:** saya udah update tampilan aplikasi `simaset` jadi ini dia:
+   1. Memperbarui `AppLayout.vue` dengan identitas lengkap *Sistem Manajemen Informasi Aset*, integrasi profil & jabatan user aktif dari `localStorage`, tombol logout (`DsButton`), serta visibilitas menu berbasis role.
+   2. Menerapkan pemisahan layout (`App.vue`) dan meningkatkan *Navigation Guard* (`router/index.js`) untuk mendukung sistem autentikasi serta RBAC 3 tingkat (`superadmin`, `admin`, `staff`).
+   3. Membangun halaman `LoginView.vue` sesuai desain Figma menggunakan komponen `DsCard`, `DsInput`, dan `DsButton` dengan dukungan login via email maupun kode karyawan.
+   4. Membangun halaman `DataKaryawanView.vue` beserta modal tambah/edit karyawan menggunakan komponen `Ds`, fitur simulasi loading (`setTimeout`), filter divisi dinamis, serta fitur reset password default.
+- **Next Step:** melanjutkan pengerjaan tampilan dan logika halaman `DashboardView.vue`, `DaftarAsetView.vue` (beserta detail & form aset), dan `RiwayatPeminjamanView.vue`.
+- **Kesulitan:** ada butuh banyak perbaikan bug dan tampilan pada aplikasi `simaset`, progress bisa dibilang seperempat jalan.
+<!-- ENTRY END -->

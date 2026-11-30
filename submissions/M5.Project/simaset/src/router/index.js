@@ -2,6 +2,12 @@ import { createRouter, createWebHistory } from "vue-router";
 
 const routes = [
   {
+    path: "/login",
+    name: "login",
+    component: () => import("../views/LoginView.vue"),
+    meta: { tanpaLayout: true, publik: true }, // layar penuh tanpa sidebar & boleh diakses sebelum login
+  },
+  {
     path: "/",
     name: "dashboard",
     component: () => import("../views/DashboardView.vue"),
@@ -15,7 +21,7 @@ const routes = [
     path: "/aset/tambah",
     name: "tambah-aset",
     component: () => import("../views/FormAsetView.vue"),
-    meta: { role: "admin" }, // Penanda: halaman ini khusus role admin
+    meta: { roles: ["superadmin", "admin"] }, // bisa diakses Superadmin & Admin
   },
   {
     path: "/aset/:id",
@@ -27,6 +33,12 @@ const routes = [
     name: "riwayat",
     component: () => import("../views/RiwayatPeminjamanView.vue"),
   },
+  {
+    path: "/karyawan",
+    name: "karyawan",
+    component: () => import("../views/DataKaryawanView.vue"),
+    meta: { roles: ["superadmin"] }, // khusus Superadmin
+  },
 ];
 
 const router = createRouter({
@@ -34,16 +46,25 @@ const router = createRouter({
   routes,
 });
 
-// Navigation Guard (Satpam Pengecek Role)
+// Navigation Guard (Satpam Pengecek Login & Role Otomatis)
 router.beforeEach((to, from) => {
-  // Simulasi role user saat ini (ubah antara 'staff' dan 'admin' untuk mengetes)
-  const roleSaatIni = "admin";
-  // Ganti dengan 'staff' untuk mengetes akses terbatas
-  // Ganti dengan 'admin' untuk mengetes akses penuh
+  const dataSesi = localStorage.getItem("simaset_user");
+  const userLogin = dataSesi ? JSON.parse(dataSesi) : null;
 
-  if (to.meta.role && to.meta.role !== roleSaatIni) {
-    alert("Akses ditolak! Halaman ini hanya untuk Admin.");
-    return "/"; // Lempar balik ke Dashboard
+  // kalau belum login dan coba masuk halaman selain /login -> lempar ke /login
+  if (!userLogin && !to.meta.publik) {
+    return "/login";
+  }
+
+  // kalau udah login tapi coba buka /login lagi -> kembalikan ke Dashboard
+  if (userLogin && to.path === "/login") {
+    return "/";
+  }
+
+  // cek kecocokan role dengan izin halaman
+  if (to.meta.roles && !to.meta.roles.includes(userLogin.role)) {
+    alert(`Akses ditolak! Halaman ini tidak tersedia untuk role ${userLogin.role}.`);
+    return "/";
   }
 });
 

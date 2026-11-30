@@ -6,7 +6,7 @@
         <div class="brand-logo">S</div>
         <div class="brand-text">
           <h2 class="brand-title">SIMASET</h2>
-          <span class="brand-subtitle">Sistem Informasi Aset</span>
+          <span class="brand-subtitle">Sistem Manajemen Informasi Aset</span>
         </div>
       </div>
 
@@ -21,17 +21,28 @@
         <router-link to="/riwayat" class="nav-item" active-class="active">
           Riwayat Peminjaman
         </router-link>
+        <!-- Menu Data Karyawan hanya muncul untuk Superadmin -->
+        <router-link
+          v-if="userLogin.role === 'superadmin'"
+          to="/karyawan"
+          class="nav-item"
+          active-class="active"
+        >
+          Data Karyawan
+        </router-link>
       </nav>
 
       <!-- Profil User di Bawah Sidebar -->
       <div class="sidebar-footer">
         <div class="user-card">
-          <div class="user-avatar">A</div>
+          <div class="user-avatar">{{ inisialUser }}</div>
           <div class="user-info">
-            <div class="user-name">Admin</div>
-            <div class="user-email">admin@simaset</div>
+            <div class="user-name">{{ userLogin.nama }}</div>
+            <div class="user-email">{{ userLogin.email }}</div>
           </div>
-          <DsBadge status="aktif" />
+          <DsButton variant="danger" size="small" @click="handleLogout">
+            Keluar
+          </DsButton>
         </div>
       </div>
     </aside>
@@ -44,26 +55,19 @@
           <h1 class="topbar-title">{{ namaHalaman }}</h1>
         </div>
 
-        <!-- Profil di Pojok Kanan Topbar (Sesuai Figma) -->
+        <!-- Profil di Pojok Kanan Topbar (Otomatis Sesuai Akun Login) -->
         <div class="topbar-right">
           <div class="topbar-profile">
-            <div class="profile-avatar">A</div>
+            <div class="profile-avatar">{{ inisialUser }}</div>
             <div class="profile-info">
-              <span class="profile-name">Admin Aset</span>
-              <span class="profile-role">Administrator</span>
+              <span class="profile-name">{{ userLogin.nama }}</span>
+              <span class="profile-role">{{ userLogin.jabatan }}</span>
             </div>
           </div>
         </div>
       </header>
 
       <main class="content">
-        <!-- Tombol aksi cepat sementara untuk mengetes route guard /aset/tambah -->
-        <div class="quick-bar">
-          <DsButton variant="primary" size="small" @click="$router.push('/aset/tambah')">
-            + Tambah Aset
-          </DsButton>
-        </div>
-
         <router-view />
       </main>
     </div>
@@ -72,11 +76,29 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import DsBadge from '../components/Ds/DsBadge.vue'
+import { useRoute, useRouter } from 'vue-router'
 import DsButton from '../components/Ds/DsButton.vue'
 
 const route = useRoute()
+const router = useRouter()
+
+// Baca data user yang sedang login dari localStorage
+const userLogin = computed(() => {
+  const data = localStorage.getItem('simaset_user')
+  return data
+    ? JSON.parse(data)
+    : {
+        nama: 'Tamu',
+        email: '-',
+        role: 'staff',
+        jabatan: 'Staff'
+      }
+})
+
+// Ambil huruf pertama dari nama user untuk lingkaran avatar
+const inisialUser = computed(() => {
+  return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
+})
 
 const namaHalaman = computed(() => {
   const mapJudul = {
@@ -84,10 +106,16 @@ const namaHalaman = computed(() => {
     'daftar-aset': 'Daftar Aset',
     'detail-aset': 'Detail Aset',
     'tambah-aset': 'Tambah Aset',
-    riwayat: 'Riwayat Peminjaman'
+    riwayat: 'Riwayat Peminjaman',
+    karyawan: 'Data Karyawan'
   }
   return mapJudul[route.name] || 'Portal Utama'
 })
+
+function handleLogout() {
+  localStorage.removeItem('simaset_user')
+  router.push('/login')
+}
 </script>
 
 <style scoped>
@@ -96,7 +124,7 @@ const namaHalaman = computed(() => {
   min-height: 100vh;
   background-color: #f8fafc;
   color: #0f172a;
-  text-align: left; /* Menetralkan text-align: center bawaan Vite */
+  text-align: left;
 }
 
 /* Sidebar */
@@ -213,6 +241,7 @@ const namaHalaman = computed(() => {
   font-weight: 700;
   font-size: 0.85rem;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .user-info {
@@ -224,11 +253,17 @@ const namaHalaman = computed(() => {
   font-size: 0.85rem;
   font-weight: 600;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .user-email {
   font-size: 0.72rem;
   color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Main Area */
@@ -308,24 +343,6 @@ const namaHalaman = computed(() => {
   padding: 24px 28px;
   flex: 1;
   color: #0f172a;
-}
-
-/* judul & teks di dalam skeleton view tetap gelap & rata kiri */
-.content :deep(h1) {
-  color: #0f172a;
-  font-size: 1.5rem;
-  margin-bottom: 8px;
-}
-
-.content :deep(p) {
-  color: #475569;
-  margin: 0;
-}
-
-.quick-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 16px;
 }
 
 /* Responsif untuk layar HP */
