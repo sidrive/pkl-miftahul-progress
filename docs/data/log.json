@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-11-30",
+    "task": "M5.W4",
+    "status": "done",
+    "capaian": "saya udah update tampilan aplikasi `simaset` jadi ini dia:",
+    "kesulitan": "ada butuh banyak perbaikan bug dan tampilan pada aplikasi `simaset`, progress bisa dibilang seperempat jalan."
+  },
+  {
     "date": "2026-11-27",
     "task": "M5.W2.T4",
     "status": "done",
