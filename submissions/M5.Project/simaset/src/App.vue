@@ -1,8 +1,5 @@
 <template>
-  <!-- Jika halaman saat ini butuh layar penuh (misal: /login), tampilkan langsung tanpa AppLayout -->
-  <router-view v-if="route.meta.tanpaLayout" />
-
-  <!-- Selain itu, bungkus pakai AppLayout (sidebar + topbar) -->
+  <router-view v-if="route.meta.bebasAkses" />
   <AppLayout v-else />
 </template>
 

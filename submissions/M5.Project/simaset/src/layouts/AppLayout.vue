@@ -1,6 +1,6 @@
 <template>
   <div class="app-layout">
-    <!-- Sidebar Kiri (Sesuai Desain Figma) -->
+    <!-- Sidebar Kiri -->
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="brand-logo">S</div>
@@ -21,7 +21,7 @@
         <router-link to="/riwayat" class="nav-item" active-class="active">
           Riwayat Peminjaman
         </router-link>
-        <!-- Menu Data Karyawan hanya muncul untuk Superadmin -->
+        <!-- Menu Data Karyawan khusus untuk Superadmin (RBAC) -->
         <router-link
           v-if="userLogin.role === 'superadmin'"
           to="/karyawan"
@@ -32,7 +32,7 @@
         </router-link>
       </nav>
 
-      <!-- Profil User di Bawah Sidebar -->
+      <!-- Profil User & Tombol Logout di Bawah Sidebar -->
       <div class="sidebar-footer">
         <div class="user-card">
           <div class="user-avatar">{{ inisialUser }}</div>
@@ -47,21 +47,24 @@
       </div>
     </aside>
 
-    <!-- Area Kanan: Topbar + Konten Utama -->
+    <!-- Area Kanan: Topbar + Konten Halaman -->
     <div class="main-wrapper">
       <header class="topbar">
         <div class="topbar-left">
           <span class="breadcrumb">SIMASET / {{ namaHalaman }}</span>
-          <h1 class="topbar-title">{{ namaHalaman }}</h1>
+          <h1 class="page-title topbar-heading">{{ namaHalaman }}</h1>
         </div>
 
-        <!-- Profil di Pojok Kanan Topbar (Otomatis Sesuai Akun Login) -->
         <div class="topbar-right">
           <div class="topbar-profile">
             <div class="profile-avatar">{{ inisialUser }}</div>
             <div class="profile-info">
-              <span class="profile-name">{{ userLogin.nama }}</span>
-              <span class="profile-role">{{ userLogin.jabatan }}</span>
+              <span class="font-semibold" style="font-size:0.85rem; color:#0f172a;">
+                {{ userLogin.nama }}
+              </span>
+              <span style="font-size:0.72rem; color:#64748b;">
+                {{ userLogin.jabatan }}
+              </span>
             </div>
           </div>
         </div>
@@ -79,12 +82,13 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DsButton from '../components/Ds/DsButton.vue'
 
+// Inisialisasi route aktif (untuk judul halaman) dan router (untuk redirect logout)
 const route = useRoute()
 const router = useRouter()
 
-// Baca data user yang sedang login dari localStorage
+// Ambil data akun yang sedang login dari sessionStorage secara reaktif
 const userLogin = computed(() => {
-  const data = localStorage.getItem('simaset_user')
+  const data = sessionStorage.getItem('simaset_user')
   return data
     ? JSON.parse(data)
     : {
@@ -95,25 +99,28 @@ const userLogin = computed(() => {
       }
 })
 
-// Ambil huruf pertama dari nama user untuk lingkaran avatar
+// Ambil huruf depan nama user sebagai inisial lingkaran avatar
 const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
 })
 
+// Petakan nama route aktif menjadi judul halaman yang tampil di Topbar
 const namaHalaman = computed(() => {
   const mapJudul = {
     dashboard: 'Dashboard',
     'daftar-aset': 'Daftar Aset',
     'detail-aset': 'Detail Aset',
     'tambah-aset': 'Tambah Aset',
+    'edit-aset': 'Edit Aset',
     riwayat: 'Riwayat Peminjaman',
     karyawan: 'Data Karyawan'
   }
   return mapJudul[route.name] || 'Portal Utama'
 })
 
+// Hapus sesi user dari sessionStorage dan arahkan kembali ke halaman login
 function handleLogout() {
-  localStorage.removeItem('simaset_user')
+  sessionStorage.removeItem('simaset_user')
   router.push('/login')
 }
 </script>
@@ -136,6 +143,7 @@ function handleLogout() {
   flex-direction: column;
   padding: 20px 16px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .sidebar-brand {
@@ -157,6 +165,7 @@ function handleLogout() {
   font-weight: 700;
   font-size: 1.1rem;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .brand-text {
@@ -183,7 +192,6 @@ function handleLogout() {
   color: #64748b;
   letter-spacing: 0.8px;
   margin: 20px 0 8px 12px;
-  text-align: left;
 }
 
 .sidebar-nav {
@@ -201,7 +209,6 @@ function handleLogout() {
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 500;
-  text-align: left;
   transition: all 0.2s ease;
 }
 
@@ -275,13 +282,15 @@ function handleLogout() {
 }
 
 .topbar {
-  height: 68px;
+  min-height: 68px;
   background-color: #ffffff;
   border-bottom: 1px solid #e2e8f0;
-  padding: 0 28px;
+  padding: 10px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
 }
 
 .topbar-left {
@@ -297,11 +306,8 @@ function handleLogout() {
   letter-spacing: 0.4px;
 }
 
-.topbar-title {
-  margin: 2px 0 0 0;
+.topbar-heading {
   font-size: 1.15rem;
-  font-weight: 700;
-  color: #0f172a;
 }
 
 .topbar-profile {
@@ -321,22 +327,12 @@ function handleLogout() {
   justify-content: center;
   font-weight: 700;
   font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 .profile-info {
   display: flex;
   flex-direction: column;
-}
-
-.profile-name {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.profile-role {
-  font-size: 0.72rem;
-  color: #64748b;
 }
 
 .content {
@@ -345,7 +341,7 @@ function handleLogout() {
   color: #0f172a;
 }
 
-/* Responsif untuk layar HP */
+/* Responsif untuk layar HP (~375px - 768px) */
 @media (max-width: 768px) {
   .app-layout {
     flex-direction: column;
@@ -362,11 +358,17 @@ function handleLogout() {
   }
 
   .sidebar-footer {
-    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
   }
 
   .topbar {
-    padding: 0 16px;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-heading {
+    font-size: 1rem;
   }
 
   .content {

@@ -1,71 +1,87 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from '../views/LoginView.vue'
+import DashboardView from '../views/DashboardView.vue'
+import DaftarAsetView from '../views/DaftarAsetView.vue'
+import DetailAsetView from '../views/DetailAsetView.vue'
+import FormAsetView from '../views/FormAsetView.vue'
+import RiwayatPeminjamanView from '../views/RiwayatPeminjamanView.vue'
+import DataKaryawanView from '../views/DataKaryawanView.vue'
 
 const routes = [
   {
-    path: "/login",
-    name: "login",
-    component: () => import("../views/LoginView.vue"),
-    meta: { tanpaLayout: true, publik: true }, // layar penuh tanpa sidebar & boleh diakses sebelum login
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+    meta: { bebasAkses: true }
   },
   {
-    path: "/",
-    name: "dashboard",
-    component: () => import("../views/DashboardView.vue"),
+    path: '/',
+    name: 'dashboard',
+    component: DashboardView,
+    meta: { roles: ['superadmin', 'admin', 'staff'] }
   },
   {
-    path: "/aset",
-    name: "daftar-aset",
-    component: () => import("../views/DaftarAsetView.vue"),
+    path: '/aset',
+    name: 'daftar-aset',
+    component: DaftarAsetView,
+    meta: { roles: ['superadmin', 'admin', 'staff'] }
   },
   {
-    path: "/aset/tambah",
-    name: "tambah-aset",
-    component: () => import("../views/FormAsetView.vue"),
-    meta: { roles: ["superadmin", "admin"] }, // bisa diakses Superadmin & Admin
+    path: '/aset/tambah',
+    name: 'tambah-aset',
+    component: FormAsetView,
+    meta: { roles: ['superadmin', 'admin'] }
   },
   {
-    path: "/aset/:id",
-    name: "detail-aset",
-    component: () => import("../views/DetailAsetView.vue"),
+    path: '/aset/:id',
+    name: 'detail-aset',
+    component: DetailAsetView,
+    meta: { roles: ['superadmin', 'admin', 'staff'] }
   },
   {
-    path: "/riwayat",
-    name: "riwayat",
-    component: () => import("../views/RiwayatPeminjamanView.vue"),
+    path: '/riwayat',
+    name: 'riwayat',
+    component: RiwayatPeminjamanView,
+    meta: { roles: ['superadmin', 'admin', 'staff'] }
   },
   {
-    path: "/karyawan",
-    name: "karyawan",
-    component: () => import("../views/DataKaryawanView.vue"),
-    meta: { roles: ["superadmin"] }, // khusus Superadmin
+    path: '/karyawan',
+    name: 'karyawan',
+    component: DataKaryawanView,
+    meta: { roles: ['superadmin'] }
   },
-];
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/login'
+  }
+]
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
-});
+  history: createWebHistory(),
+  routes
+})
 
-// Navigation Guard (Satpam Pengecek Login & Role Otomatis)
-router.beforeEach((to, from) => {
-  const dataSesi = localStorage.getItem("simaset_user");
-  const userLogin = dataSesi ? JSON.parse(dataSesi) : null;
-
-  // kalau belum login dan coba masuk halaman selain /login -> lempar ke /login
-  if (!userLogin && !to.meta.publik) {
-    return "/login";
+router.beforeEach((to, from, next) => {
+  if (localStorage.getItem('simaset_user')) {
+    localStorage.removeItem('simaset_user')
   }
 
-  // kalau udah login tapi coba buka /login lagi -> kembalikan ke Dashboard
-  if (userLogin && to.path === "/login") {
-    return "/";
+  const rawUser = sessionStorage.getItem('simaset_user')
+  const user = rawUser ? JSON.parse(rawUser) : null
+
+  if (!to.meta.bebasAkses && !user) {
+    return next('/login')
   }
 
-  // cek kecocokan role dengan izin halaman
-  if (to.meta.roles && !to.meta.roles.includes(userLogin.role)) {
-    alert(`Akses ditolak! Halaman ini tidak tersedia untuk role ${userLogin.role}.`);
-    return "/";
+  if (to.path === '/login' && user) {
+    return next('/')
   }
-});
 
-export default router;
+  if (to.meta.roles && user && !to.meta.roles.includes(user.role)) {
+    return next('/')
+  }
+
+  next()
+})
+
+export default router

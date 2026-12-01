@@ -3144,7 +3144,7 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 
 <!-- ENTRY START -->
 
-### Task: M5.W4
+### Task: M5.W3
 - **Status:** done
 - **Capaian:** saya udah update tampilan aplikasi `simaset` jadi ini dia:
    1. Memperbarui `AppLayout.vue` dengan identitas lengkap *Sistem Manajemen Informasi Aset*, integrasi profil & jabatan user aktif dari `localStorage`, tombol logout (`DsButton`), serta visibilitas menu berbasis role.
@@ -3153,4 +3153,51 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
    4. Membangun halaman `DataKaryawanView.vue` beserta modal tambah/edit karyawan menggunakan komponen `Ds`, fitur simulasi loading (`setTimeout`), filter divisi dinamis, serta fitur reset password default.
 - **Next Step:** melanjutkan pengerjaan tampilan dan logika halaman `DashboardView.vue`, `DaftarAsetView.vue` (beserta detail & form aset), dan `RiwayatPeminjamanView.vue`.
 - **Kesulitan:** ada butuh banyak perbaikan bug dan tampilan pada aplikasi `simaset`, progress bisa dibilang seperempat jalan.
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-01
+
+<!-- ENTRY START -->
+
+### Task: M5.W3
+- **Status:** ---
+- **Capaian:**
+   - melanjutkan progres dari tanggal 30 November 2026 dengan memisahkan logika dan penyimpanan data ke file JavaScript terpisah di `src/composables/useKaryawan.js` (*Single Source of Truth*) biar kode ditiap halaman lebih ringkas dan mudah dikelola.
+   - buat komponen UI *reusable* baru di `src/components/Ds/` (`DsModal.vue` dan `DsPagination.vue`) dan nyatuin styling umum ke `src/assets/simaset.css` biar gak jadi penulisan CSS berulang di tiap view.
+   - perketat sistem autentikasi pakai `sessionStorage` dan *Navigation Guard* (`src/router/index.js` & `src/App.vue`) biar aplikasi selalu dimulai dari halaman `/login` pada sesi baru dan mencegah akses langsung lewat URL.
+   - merampingkan `LoginView.vue` dan menuntaskan `DataKaryawanView.vue` (lengkap dengan navigasi paginasi, fitur ubah password manual, reset password default, dan hapus karyawan).
+- **Kesulitan:**
+   - waktu pengerjaan terjadi konflik layout di mana halaman `/login` terbungkus di dalam `AppLayout.vue` serta kesalahan path import file CSS global (`main.css` vs `simaset.css`) di `src/main.js`, cuma udah di perbaiki dan berjalan normal.
+- **Next Step:**
+  - buat composable `useAset.js` dan halaman modul manajemen Aset (`DaftarAsetView.vue`, `DetailAsetView.vue`, dan `FormAsetView.vue`).
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T1
+- **Status:** done
+- **Capaian:** jadi saya udah menyelesaikan bagian autentikasi dan pembagian hak akses (RBAC 3-tier). di `LoginView.vue` udah pakai komponen `DsCard`, `DsInput`, dan `DsButton` dan bisa login pakai email ataupun kode karyawan yang datanya ditarik dari `useKaryawan.js`. Di `AppLayout.vue` juga udah tampil profil dan jabatan user yang sedang aktif beserta tombol logout. nah untuk penjagaan rute di `router/index.js` udah dibagi 3 tingkat: `superadmin` bisa akses semua halaman termasuk Data Karyawan; `admin` bisa kelola data aset tapi dibatasi gak bisa masuk ke halaman Data Karyawan; sedangkan `staff` paling terbatas cuma bisa lihat aset dan riwayat peminjaman (tidak bisa buka halaman Data Karyawan maupun Tambah Aset). penyimpanan sesi user juga memakai `sessionStorage` supaya pas sesi browser baru dimulai dia wajib lewat halaman login dulu dan tidak bisa tembus langsung lewat ketik URL.
+- **Kesulitan:** awalnya pas ngetes halaman `/login`, tampilannya sempat masuk ke dalam kerangka `AppLayout` (jadi sidebar dan topbar ikut muncul di halaman login), tapi waktu dicek ternyata di `App.vue` belum dikasih kondisi `route.meta.bebasAkses` untuk memisahkan halaman login layar penuh dengan layout utama.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T2
+- **Status:** done
+- **Capaian:** jadi pada hari senin saya udah buat modul Data Karyawan di `DataKaryawanView.vue` dan memisahkan logikanya ke `src/composables/useKaryawan.js` supaya kode tampilannya lebih pendek dan rapi. nah di halaman ini udah nampil tabel daftar karyawan (kode, nama, alamat, divisi, role) lengkap dengan paginasi `DsPagination`, pencarian berdasarkan nama/kode, serta filter divisi otomatis dari `DsSelect`. untuk tambah dan edit data sudah pakai satu modal yang sama (`DsModal`) dengan komponen `DsInput`, `DsSelect`, dan `DsButton`, di mana setiap kali modal tambah dibuka state form-nya langsung di-reset ulang supaya data edit sebelumnya tidak nyangkut. selain itu udah ditambahkan fitur reset password ke default (`123`), ubah password manual, hapus karyawan, dan akses halaman ini sudah dibatasi hanya untuk `superadmin`.
+- **Kesulitan:** awalnya file `DataKaryawanView.vue` terasa kepanjangan karena logika CRUD, data awal, dan CSS modal/paginasi tercampur semua di satu file, tapi jadinya saya buat untuk dipecah ke `useKaryawan.js`, `DsModal.vue`, `DsPagination.vue`, dan `simaset.css` supaya lebih gampang dicari dan dipakai ulang di halaman lain.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T2.1
+- **Status:** done
+- **Capaian:** saya udah melakukan Polish Pass untuk fitur Login (`T1`) dan Data Karyawan (`T2`) sesuai checklist kualitas dengan mengecek langsung di browser dan memperbaiki temuan berikut:
+   1. **Edge case & validasi form (`LoginView.vue` & `DataKaryawanView.vue`):** pas dicoba submit form login dalam keadaan email/password kosong, sebelumnya muncul pesan "Email / kode karyawan atau password salah!" padahal belum diisi. udah saya diperbaiki pakai validasi spesifik per kolom memakai prop `:error` di `DsInput` ("Email atau kode karyawan wajib diisi." dan "Password wajib diisi."). di modal tambah/edit karyawan juga ditambahkan validasi kolom wajib dan pengecekan duplikat kode karyawan supaya gak diam aja waktu disubmit kosong.
+   2. **3 state (loading, empty, error):** udah nambahin indikator loading waktu memuat dan menyaring data karyawan, ngubah empty state waktu pencarian/filter gak cocok yang tadinya cuma teks polos jadi informatif disertai tombol "Reset Filter" dan "+ Tambah Karyawan", serta memindahkan pesan error dan notifikasi reset password ke dalam modal (mengganti `alert()` browser).
+   3. **Responsive layar HP (`375px`):** halaman login aman, tapi saat dicek di layar `375px` pada halaman Data Karyawan (`AppLayout.vue`), bagian topbar atas sempat kepotong karena tinggi terkunci `height: 68px` dan tombol Keluar hilang karena `.sidebar-footer` disembunyikan di mobile. ini udah saya perbaiki dengan `min-height`, `flex-wrap: wrap` pada topbar, serta memunculkan kembali footer tombol Keluar di layar HP (sedangkan tabel tetap bisa digeser ke samping dengan horizontal scroll).
+   4. **Checklist UI/UX:** hierarki tombol utama (`primary`) dan batal (`secondary`) udah jelas, label terhubung di setiap input, dan komponen reusable `DsModal` serta `DsPagination` menjaga konsistensi tampilan.
+- **Kesulitan:** awalnya sempat bingung membedakan mana bagian empty state dan error state yang perlu diperbaiki, lalu setelah dicoba skenario klik tombol saat input kosong dan mengecek lewat DevTools mode HP (`375px`), baru kelihatan jelas bagian pesan login dan topbar `AppLayout.vue` yang terpotong sehingga bisa langsung diperbaiki.
 <!-- ENTRY END -->
