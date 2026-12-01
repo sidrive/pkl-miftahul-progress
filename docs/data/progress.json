@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-01T02:42:11.975Z",
+  "generatedAt": "2026-12-01T08:56:57.709Z",
   "totalTasks": 289,
-  "doneTasks": 264,
-  "overallPercent": 91,
+  "doneTasks": 267,
+  "overallPercent": 92,
   "perMonth": [
     {
       "number": 1,
@@ -36,8 +36,8 @@
       "number": 5,
       "title": "Mulai Project Aplikasi Internal (13 Nov – 12 Des 2026)",
       "total": 24,
-      "done": 15,
-      "percent": 63
+      "done": 18,
+      "percent": 75
     },
     {
       "number": 6,
@@ -61,8 +61,8 @@
       "percent": 0
     }
   ],
-  "currentStreakDays": 1,
+  "currentStreakDays": 2,
   "blockedTasks": [],
-  "totalLogEntries": 256,
-  "lastLogDate": "2026-11-30"
+  "totalLogEntries": 260,
+  "lastLogDate": "2026-12-01"
 }

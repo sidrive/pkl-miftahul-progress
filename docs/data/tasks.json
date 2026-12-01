@@ -1468,17 +1468,17 @@
           {
             "id": "M5.W3.T1",
             "text": "**Login + RBAC 3-tier** (sebagian sudah dikerjakan Senin 30 Nov, formalisasi): `LoginView.vue` pakai `DsCard`/`DsInput`/`DsButton` (login via email ATAU kode karyawan), `AppLayout.vue` menampilkan profil & jabatan user aktif (dari `localStorage`) + tombol logout, route guard (`router/index.js`) ditingkatkan mendukung 3 tingkat role (`superadmin` akses semua, `admin` terbatas, `staff` paling terbatas — sesuai permintaan evaluasi `M5.W2.T4`)",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T2",
             "text": "**Modul Data Karyawan** (sebagian sudah dikerjakan Senin 30 Nov, formalisasi): `DataKaryawanView.vue` menampilkan daftar karyawan (nama, kode, divisi, alamat), modal tambah/edit karyawan pakai component `Ds*`, filter berdasarkan divisi, fitur reset password default — akses halaman ini dibatasi role sesuai RBAC `T1`",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T2.1",
             "text": "**[Wajib Refleksi — PENTING] Polish Pass untuk `T1`+`T2`** (pertama kali Standar Kualitas Project Mandiri diterapkan PENUH ke fitur sungguhan — baca ulang checklist-nya di `docs/PANDUAN_BELAJAR_DAN_AI.md` sebelum mulai): cek & perbaiki SATU PER SATU — (a) edge case: email/password kosong saat login, kode karyawan salah, data karyawan kosong saat filter tidak cocok; (b) 3 state (loading/empty/error) di operasi data karyawan — bukan cuma `setTimeout` kosmetik, pastikan ada gunanya; (c) cek tampilan di lebar HP (~400px); (d) checklist UI/UX (hierarki, konsistensi, feedback interaksi, affordance, form usability, aksesibilitas dasar). Tulis di log: APA yang kamu temukan & perbaiki di tahap polish ini (bukan cuma \"sudah dicek semua\")",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T3",
