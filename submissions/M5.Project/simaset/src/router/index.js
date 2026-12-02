@@ -33,6 +33,12 @@ const routes = [
     meta: { roles: ['superadmin', 'admin'] }
   },
   {
+    path: '/aset/:id/edit',
+    name: 'edit-aset',
+    component: FormAsetView,
+    meta: { roles: ['superadmin', 'admin'] }
+  },
+  {
     path: '/aset/:id',
     name: 'detail-aset',
     component: DetailAsetView,

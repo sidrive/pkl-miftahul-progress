@@ -3201,3 +3201,21 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
    4. **Checklist UI/UX:** hierarki tombol utama (`primary`) dan batal (`secondary`) udah jelas, label terhubung di setiap input, dan komponen reusable `DsModal` serta `DsPagination` menjaga konsistensi tampilan.
 - **Kesulitan:** awalnya sempat bingung membedakan mana bagian empty state dan error state yang perlu diperbaiki, lalu setelah dicoba skenario klik tombol saat input kosong dan mengecek lewat DevTools mode HP (`375px`), baru kelihatan jelas bagian pesan login dan topbar `AppLayout.vue` yang terpotong sehingga bisa langsung diperbaiki.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-02
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T3
+- **Status:** done
+- **Capaian:** jadi saya udah kerjakan task T3 ini, jadi saya udah ngubah halaman aset yang tadinya masih kosong jadi fitur penuh yang terhubung ke Pinia store (`src/stores/asetStore.js`) dengan penyimpanan `localStorage`:
+  - **`asetStore.js`:** Membuat store terpusat berisi state `daftarAset`, getters hitung otomatis untuk ringkasan status (`totalAset`, `jumlahTersedia`, `jumlahDipinjam`, `jumlahPerbaikan`), `daftarKategoriUnik`, dan actions CRUD lengkap (`tambahAset`, `ubahAset`, `hapusAset`, `ambilAsetById`, `buatIdOtomatis`).
+  - **`DashboardView.vue`:** Menghubungin 4 kartu statistik, tabel status aset terkini, dan progress bar *Komposisi Status Aset* langsung ke Pinia store jadi jumlahnya otomatis berubah ngikutin data inventaris asli.
+  - **`DaftarAsetView.vue`:** Menampilin daftar aset dari store lengkap dengan pencarian (nama, kode, kategori, lokasi), filter status, status pill, dan paginasi `DsPagination`.
+  - **`DetailAsetView.vue`:** Menampilkan detail spesifikasi 1 aset sesuai parameter `:id` di URL, lengkap dengan tombol *Edit Aset* (khusus Admin/Superadmin) dan tombol *Pinjamkan Aset* yang otomatis nonaktif kalau status aset bukan `Tersedia`.
+  - **`FormAsetView.vue`:** Makai ulang 1 komponen yang sama untuk mode Tambah (`/aset/tambah`) dan Edit (`/aset/:id/edit`), dilengkapin `watch` pada `route.params.id` supaya state form selalu terreset bersih dan gak nyangkut waktu pindah pindah mode.
+  - **`AppLayout.vue` & `router/index.js`:** Menambahin route edit aset, ngunci sidebar biar supaya gak ikut ter scroll ke bawah, menjaga menu *Daftar Aset* tetap aktif waktu masuk ke detail/tambah/edit aset, dan merapikan breadcrumb topbar (`SIMASET / Daftar Aset / Detail Aset`).
+- **Kesulitan:** untuk pengerjaan ini jujur aja yang cukup rumit itu kodenya yang panjang dan logic yang banyak. nah pada awal ngerjain ada perbedaan layout antara `DashboardView.vue` dan desain Figma serta posisi footer sidebar yang ikut ter-scroll ke bawah, tapi udah diperbaiki dengan menyesuaikan grid dashboard dan mengatur sidebar menjadi `sticky` setinggi `100vh`. selain itu perlu teliti memastikan state form di `FormAsetView.vue` ter-reset otomatis biar data lama saat edit gak nyangkut waktu pindah ke halaman tambah aset, serta mencatat bahwa panel riwayat peminjaman di detail aset masih berupa data sementara sebelum dihubungkan ke transaksi nyata di task berikutnya (`M5.W3.T4`). ada bug juga pada bagian detail aset yang dimana tampilan footernya malah gak nge-highlight bagian `Daftar Aset`, tapi udah saya perbaiki dan sesuaikan pada `AppLayout.vue` nya.
+<!-- ENTRY END -->

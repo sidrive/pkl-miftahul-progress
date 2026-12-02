@@ -15,7 +15,11 @@
         <router-link to="/" class="nav-item" exact-active-class="active">
           Dashboard
         </router-link>
-        <router-link to="/aset" class="nav-item" active-class="active">
+        <router-link
+          to="/aset"
+          class="nav-item"
+          :class="{ active: route.path.startsWith('/aset') }"
+        >
           Daftar Aset
         </router-link>
         <router-link to="/riwayat" class="nav-item" active-class="active">
@@ -51,7 +55,7 @@
     <div class="main-wrapper">
       <header class="topbar">
         <div class="topbar-left">
-          <span class="breadcrumb">SIMASET / {{ namaHalaman }}</span>
+          <span class="breadcrumb">SIMASET / {{ breadcrumbHalaman }}</span>
           <h1 class="page-title topbar-heading">{{ namaHalaman }}</h1>
         </div>
 
@@ -82,7 +86,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DsButton from '../components/Ds/DsButton.vue'
 
-// Inisialisasi route aktif (untuk judul halaman) dan router (untuk redirect logout)
+// Inisialisasi route aktif (untuk judul & breadcrumb halaman) dan router (untuk redirect logout)
 const route = useRoute()
 const router = useRouter()
 
@@ -104,7 +108,7 @@ const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
 })
 
-// Petakan nama route aktif menjadi judul halaman yang tampil di Topbar
+// Petakan nama route aktif menjadi judul utama yang tampil di Topbar
 const namaHalaman = computed(() => {
   const mapJudul = {
     dashboard: 'Dashboard',
@@ -116,6 +120,20 @@ const namaHalaman = computed(() => {
     karyawan: 'Data Karyawan'
   }
   return mapJudul[route.name] || 'Portal Utama'
+})
+
+// Petakan jalur breadcrumb di atas judul Topbar (khusus sub-halaman aset menampilkan induknya)
+const breadcrumbHalaman = computed(() => {
+  const mapBreadcrumb = {
+    dashboard: 'Dashboard',
+    'daftar-aset': 'Daftar Aset',
+    'detail-aset': 'Daftar Aset / Detail Aset',
+    'tambah-aset': 'Daftar Aset / Tambah Aset',
+    'edit-aset': 'Daftar Aset / Edit Aset',
+    riwayat: 'Riwayat Peminjaman',
+    karyawan: 'Data Karyawan'
+  }
+  return mapBreadcrumb[route.name] || namaHalaman.value
 })
 
 // Hapus sesi user dari sessionStorage dan arahkan kembali ke halaman login
@@ -137,6 +155,9 @@ function handleLogout() {
 /* Sidebar */
 .sidebar {
   width: 250px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
   background-color: #0f172a;
   color: #f8fafc;
   display: flex;
@@ -144,6 +165,7 @@ function handleLogout() {
   padding: 20px 16px;
   flex-shrink: 0;
   box-sizing: border-box;
+  overflow-y: auto;
 }
 
 .sidebar-brand {
@@ -302,7 +324,6 @@ function handleLogout() {
   font-size: 0.72rem;
   color: #64748b;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.4px;
 }
 
@@ -349,6 +370,8 @@ function handleLogout() {
 
   .sidebar {
     width: 100%;
+    height: auto;
+    position: static;
     padding: 14px 16px;
   }
 

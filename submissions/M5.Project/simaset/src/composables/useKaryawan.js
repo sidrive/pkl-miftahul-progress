@@ -142,13 +142,13 @@ export function useKaryawan() {
     simpanKeStorage()
   }
 
-  // Validasi login dari email atau kode karyawan
+  // Validasi login dari email atau kode karyawan (case-sensitive: huruf besar/kecil harus persis)
   function cekLoginKaryawan(identitasInput, passwordInput) {
-    const input = identitasInput.trim().toLowerCase()
+    const input = identitasInput.trim()
     const cocok = daftarKaryawan.value.find((k) => {
-      const emailKaryawan = (k.email || `${k.kode.toLowerCase()}@simaset.id`).toLowerCase()
+      const emailKaryawan = (k.email || `${k.kode.toLowerCase()}@simaset.id`).trim()
       return (
-        (emailKaryawan === input || k.kode.toLowerCase() === input) &&
+        (emailKaryawan === input || k.kode === input) &&
         (k.password || '123456') === passwordInput
       )
     })
