@@ -1483,7 +1483,7 @@
           {
             "id": "M5.W3.T3",
             "text": "**Modul Aset terhubung Pinia beneran** (ganti skeleton kosong `M5.W2.T2.1` jadi fitur nyata): `DashboardView.vue` (ringkasan statistik dari Pinia store), `DaftarAsetView.vue` (list+filter+search dari store, bukan hardcode lagi), `DetailAsetView.vue`, `FormAsetView.vue` (tambah/edit, 1 component di-reuse untuk kedua mode — ingat jebakan `M4.W3.T2.3`, state tidak boleh nyangkut)",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T4",

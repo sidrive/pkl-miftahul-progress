@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-02",
+    "task": "M5.W3.T3",
+    "status": "done",
+    "capaian": "jadi saya udah kerjakan task T3 ini, jadi saya udah ngubah halaman aset yang tadinya masih kosong jadi fitur penuh yang terhubung ke Pinia store (`src/stores/asetStore.js`) dengan penyimpanan `localStorage`:",
+    "kesulitan": "untuk pengerjaan ini jujur aja yang cukup rumit itu kodenya yang panjang dan logic yang banyak. nah pada awal ngerjain ada perbedaan layout antara `DashboardView.vue` dan desain Figma serta posisi footer sidebar yang ikut ter-scroll ke bawah, tapi udah diperbaiki dengan menyesuaikan grid dashboard dan mengatur sidebar menjadi `sticky` setinggi `100vh`. selain itu perlu teliti memastikan state form di `FormAsetView.vue` ter-reset otomatis biar data lama saat edit gak nyangkut waktu pindah ke halaman tambah aset, serta mencatat bahwa panel riwayat peminjaman di detail aset masih berupa data sementara sebelum dihubungkan ke transaksi nyata di task berikutnya (`M5.W3.T4`). ada bug juga pada bagian detail aset yang dimana tampilan footernya malah gak nge-highlight bagian `Daftar Aset`, tapi udah saya perbaiki dan sesuaikan pada `AppLayout.vue` nya."
+  },
+  {
     "date": "2026-12-01",
     "task": "M5.W3.T2.1",
     "status": "done",
