@@ -1488,12 +1488,12 @@
           {
             "id": "M5.W3.T4",
             "text": "**Alur Peminjaman & Pengembalian + perbaikan status pengembalian** (sesuai feedback evaluasi `M5.W2.T4` poin 4): tombol \"Pinjam\" di `DetailAsetView` (nonaktif kalau status bukan `Tersedia`, ingat aturan bisnis `M5.W1.T1.1`), alur tandai \"Dikembalikan\" (boleh lewat modal/popup atau halaman detail, bebas sesuai keputusanmu — JELASKAN alasan pilihanmu), `RiwayatPeminjamanView.vue` terisi data transaksi nyata dari Pinia store",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T4.1",
             "text": "**[Wajib Refleksi] Polish Pass untuk `T3`+`T4`** (sama seperti `T2.1`, checklist penuh): edge case (form aset kosong/invalid, coba pinjam aset yang statusnya bukan Tersedia dari UI langsung — harus benar-benar tercegah bukan cuma disabled visual), 3 state di semua operasi data aset/peminjaman, cek responsive, checklist UI/UX",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W3.T5",

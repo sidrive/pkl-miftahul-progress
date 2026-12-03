@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-03",
+    "task": "M5.W3.T4.1",
+    "status": "done",
+    "capaian": "saya udah melakukan Polish Pass dan pengujian langsung dari antarmuka (UI) pada seluruh alur inventaris aset (`T3`) dan transaksi peminjaman/pengembalian (`T4`), dengan hasil temuan dan perbaikan sebagai berikut:",
+    "kesulitan": "saya menemukan celah alur bisnis dan responsif mobile yang baru terlihat ketika coba langsung dari UI seperti admin yang bisa mengedit paksa status aset yang sedang dipinjam, pengembalian barang dalam kondisi rusak berat, sampai tampilan sidebar dan kartu statistik yang terlalu penuh di layar HP (termasuk sempat bentrok dengan class CSS global sebelum dipisahkan menjadi `.dash-stats-grid`). Selain itu juga perlu menjaga biar tiap penyempurnaan logika tetap tersinkronisasi di `asetStore.js`, `peminjamanStore.js`, dan seluruh tampilan tanpa merusak struktur komponen `Ds*` yang sudah ada."
+  },
+  {
+    "date": "2026-12-03",
+    "task": "M5.W3.T4",
+    "status": "done",
+    "capaian": "jadi saya udah buat alur peminjaman dan pengembalian aset secara utuh yang saling tersinkronisasi antara `asetStore.js` dan store transaksi baru `peminjamanStore.js` (disimpan ke `localStorage`):",
+    "kesulitan": "pada pengerjaan task ini dan beberapa perubahan file perlu teliti untuk menjaga sinkronisasi dua Pinia store (`asetStore` dan `peminjamanStore`) biar tiap kali transaksi dicatat atau dikembalikan, status aset, kartu statistik Dashboard, dan riwayat di Detail Aset langsung berubah bersamaan tanpa harus refresh halaman. selain itu juga harus mastiin data awal transaksi peminjaman konsisten dengan status awal aset di `asetStore`, serta merapikan fungsi format berulang ke dalam composable `useFormat.js` dan komponen `DsStatCard.vue`."
+  },
+  {
     "date": "2026-12-02",
     "task": "M5.W3.T3",
     "status": "done",
