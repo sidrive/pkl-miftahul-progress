@@ -55,6 +55,7 @@
             v-model="form.id"
             label="Kode Aset"
             placeholder="AST-007"
+            :disabled="isEdit"
           />
           <DsSelect
             v-model="pilihanKategori"
@@ -88,6 +89,7 @@
             v-model="form.tanggalBeli"
             label="Tanggal Pembelian"
             type="date"
+            :max="hariIni"
           />
           <DsSelect
             v-model="form.kondisi"
@@ -96,12 +98,20 @@
           />
         </div>
 
-        <DsSelect
-          v-if="isEdit"
-          v-model="form.status"
-          label="Status Ketersediaan Aset"
-          :options="opsiStatus"
-        />
+        <!-- Status Ketersediaan Aset (Terkunci otomatis jika aset sedang Dipinjam) -->
+        <div v-if="isEdit">
+          <DsSelect
+            v-model="form.status"
+            label="Status Ketersediaan Aset"
+            :options="opsiStatus"
+            :disabled="sedangDipinjam"
+          />
+          <p v-if="sedangDipinjam" class="status-lock-hint">
+            Status terkunci karena aset sedang dipinjam. Gunakan tombol
+            <strong>Kembalikan Aset</strong> di halaman Detail Aset atau Riwayat Peminjaman agar
+            tanggal pengembalian tercatat otomatis.
+          </p>
+        </div>
 
         <div class="form-field">
           <label class="form-label">Catatan / Spesifikasi</label>
@@ -157,9 +167,14 @@ const asetStore = useAsetStore()
 // 2. Deteksi mode berdasarkan keberadaan parameter :id pada URL (/aset/tambah vs /aset/:id/edit)
 const isEdit = computed(() => Boolean(route.params.id))
 const asetDitemukan = ref(true)
+const statusAwal = ref('Tersedia')
 const pesanError = ref('')
 const pilihanKategori = ref('Laptop')
 const kategoriBaru = ref('')
+const hariIni = new Date().toISOString().slice(0, 10)
+
+// Cek apakah aset lagi dalam siklus peminjaman aktif
+const sedangDipinjam = computed(() => isEdit.value && statusAwal.value === 'Dipinjam')
 
 // 3. State form utama yang selalu di-reset bersih tiap kali mode/route berubah
 const form = reactive({
@@ -174,7 +189,7 @@ const form = reactive({
   keterangan: ''
 })
 
-// 4. Pilihan dropdown Kategori, Kondisi Fisik, dan Status Aset
+// 4. Pilihan dropdown Kategori, Kondisi Fisik (termasuk Rusak Berat), dan Status Aset
 const opsiKategori = computed(() => {
   const kategoriDasar = ['Laptop', 'Monitor', 'Elektronik', 'Multimedia', 'Furnitur']
   const gabungan = [...new Set([...kategoriDasar, ...asetStore.daftarKategoriUnik])]
@@ -187,12 +202,13 @@ const opsiKategori = computed(() => {
 const opsiKondisi = [
   { value: 'Sangat Baik', label: 'Sangat Baik' },
   { value: 'Baik', label: 'Baik' },
-  { value: 'Rusak Ringan', label: 'Rusak Ringan' }
+  { value: 'Rusak Ringan', label: 'Rusak Ringan' },
+  { value: 'Rusak Berat', label: 'Rusak Berat' }
 ]
 
 const opsiStatus = [
   { value: 'Tersedia', label: 'Tersedia (Siap Dipinjam)' },
-  { value: 'Dipinjam', label: 'Dipinjam' },
+  { value: 'Dipinjam', label: 'Dipinjam (Otomatis via Transaksi)', disabled: true },
   { value: 'Perbaikan', label: 'Maintenance / Dalam Perbaikan' }
 ]
 
@@ -209,11 +225,12 @@ function muatForm() {
       return
     }
     asetDitemukan.value = true
+    statusAwal.value = dataLama.status
     Object.assign(form, { ...dataLama })
     pilihanKategori.value = dataLama.kategori
   } else {
     asetDitemukan.value = true
-    const hariIni = new Date().toISOString().slice(0, 10)
+    statusAwal.value = 'Tersedia'
     Object.assign(form, {
       id: asetStore.buatIdOtomatis(),
       nama: '',
@@ -266,18 +283,39 @@ function simpanForm() {
     return
   }
 
-  // Cegah duplikat kode aset
-  const idBersih = form.id.trim().toUpperCase()
+  if (form.tanggalBeli && form.tanggalBeli > hariIni) {
+    pesanError.value = 'Tanggal pembelian tidak boleh melebihi tanggal hari ini.'
+    return
+  }
+
   const idLama = isEdit.value ? String(route.params.id).toUpperCase() : ''
-  const kodeSudahAda = asetStore.daftarAset.some(
-    (a) => a.id.toUpperCase() === idBersih && a.id.toUpperCase() !== idLama
-  )
-  if (kodeSudahAda) {
-    pesanError.value = `Kode aset "${idBersih}" sudah digunakan. Gunakan kode lain.`
+  const idBersih = isEdit.value ? idLama : form.id.trim().toUpperCase()
+
+  // Cegah duplikat kode aset saat Tambah Aset
+  if (!isEdit.value) {
+    const kodeSudahAda = asetStore.daftarAset.some((a) => a.id.toUpperCase() === idBersih)
+    if (kodeSudahAda) {
+      pesanError.value = `Kode aset "${idBersih}" sudah digunakan. Gunakan kode lain.`
+      return
+    }
+  }
+
+  // Jaga integritas alur peminjaman & kondisi fisik
+  if (sedangDipinjam.value) {
+    form.status = 'Dipinjam'
+  } else if (!isEdit.value && form.kondisi === 'Rusak Berat') {
+    form.status = 'Perbaikan'
+  } else if (isEdit.value && form.kondisi === 'Rusak Berat' && form.status === 'Tersedia') {
+    pesanError.value =
+      'Aset dengan kondisi Rusak Berat tidak dapat diatur menjadi Tersedia. Ubah kondisi fisik terlebih dahulu atau pilih status Maintenance.'
     return
   }
 
   form.id = idBersih
+  form.nama = form.nama.trim()
+  form.nomorSeri = (form.nomorSeri || '').trim()
+  form.lokasi = form.lokasi.trim()
+  form.keterangan = (form.keterangan || '').trim()
   form.kategori = kategoriFinal
 
   if (isEdit.value) {
@@ -291,7 +329,7 @@ function simpanForm() {
 
 // 8. Hapus aset dari mode Edit dengan proteksi jika aset sedang dipinjam
 function konfirmasiHapus() {
-  if (form.status === 'Dipinjam') {
+  if (statusAwal.value === 'Dipinjam') {
     pesanError.value = 'Aset yang sedang dipinjam tidak dapat dihapus sebelum dikembalikan.'
     return
   }
@@ -359,6 +397,17 @@ function konfirmasiHapus() {
 
 .form-aset-body {
   padding: 20px 24px 24px 24px;
+}
+
+.status-lock-hint {
+  margin: 6px 0 0 0;
+  font-size: 0.78rem;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  line-height: 1.45;
 }
 
 .form-aset-footer {

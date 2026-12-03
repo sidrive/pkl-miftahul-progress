@@ -1,57 +1,55 @@
 <template>
-  <div class="auth-page">
-    <div class="auth-shape-tl"></div>
-    <div class="auth-shape-br"></div>
-
-    <div class="auth-box">
-      <div class="auth-brand">
-        <div class="auth-logo">S</div>
-        <div>
-          <h1 style="margin: 0; font-size: 1.15rem; color: #fff">SIMASET</h1>
-          <span style="font-size: 0.78rem; color: #94a3b8"
-            >Sistem Manajemen Informasi Aset</span
-          >
+  <div class="login-page">
+    <div class="login-container">
+      <!-- Brand Header SIMASET -->
+      <div class="login-brand">
+        <div class="brand-logo">S</div>
+        <div class="brand-text">
+          <h1 class="brand-title">SIMASET</h1>
+          <span class="brand-subtitle">Sistem Manajemen Informasi Aset</span>
         </div>
       </div>
 
-      <DsCard variant="elevated" class="auth-card">
-        <div class="auth-card-head">
-          <h2 class="page-title" style="font-size: 1.25rem">Masuk ke Akun</h2>
-          <p class="page-subtitle">Masukkan email / kode karyawan anda</p>
+      <!-- Kartu Form Login -->
+      <DsCard variant="elevated" class="login-card">
+        <div class="login-card-header">
+          <h2 class="login-heading">Masuk ke Akun</h2>
+          <p class="login-desc">Masukkan email / kode karyawan anda</p>
         </div>
 
-        <form class="auth-card-body form-stack" @submit.prevent="handleLogin">
+        <form class="login-form form-stack" @submit.prevent="handleLogin">
+          <!-- Kotak Peringatan Merah Saat Kosong / Salah -->
+          <div v-if="pesanError" class="alert-error" role="alert">
+            {{ pesanError }}
+          </div>
+
           <DsInput
             v-model="identitas"
             label="Email atau kode Karyawan"
             placeholder="karyawan@simaset.id"
-            :error="errorIdentitas"
           />
 
-          <!-- Input Password dengan tombol Lihat / Sembunyikan -->
-          <div class="password-field-wrap">
+          <div class="password-wrapper">
             <DsInput
               v-model="password"
               label="Password"
               :type="tampilPassword ? 'text' : 'password'"
               placeholder="Minimal 6 karakter"
-              :error="errorPassword"
             />
             <button
               type="button"
-              class="btn-toggle-pass"
+              class="toggle-pass-btn"
+              :title="tampilPassword ? 'Sembunyikan password' : 'Lihat password'"
               @click="tampilPassword = !tampilPassword"
             >
-              {{ tampilPassword ? "><" : "O O" }}
+              {{ tampilPassword ? 'Sembunyikan' : 'Lihat' }}
             </button>
           </div>
 
-          <div v-if="pesanError" class="alert-error">{{ pesanError }}</div>
-
-          <div style="display: flex; justify-content: center; margin-top: 6px">
-            <DsButton type="submit" variant="primary" size="medium"
-              >Masuk</DsButton
-            >
+          <div class="login-action">
+            <DsButton type="submit" variant="primary" size="medium" class="btn-masuk">
+              Masuk
+            </DsButton>
           </div>
         </form>
       </DsCard>
@@ -60,87 +58,207 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
-import { useRouter } from "vue-router";
-import { useKaryawan } from "../composables/useKaryawan";
-import DsCard from "../components/Ds/DsCard.vue";
-import DsInput from "../components/Ds/DsInput.vue";
-import DsButton from "../components/Ds/DsButton.vue";
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useKaryawan } from '../composables/useKaryawan'
+import DsCard from '../components/Ds/DsCard.vue'
+import DsInput from '../components/Ds/DsInput.vue'
+import DsButton from '../components/Ds/DsButton.vue'
 
-// 1. Inisialisasi router & composable karyawan untuk cek akun login
-const router = useRouter();
-const { cekLoginKaryawan } = useKaryawan();
+const router = useRouter()
+const { daftarKaryawan, muatKaryawan } = useKaryawan()
 
-// 2. State input form, state toggle lihat password, dan pesan error
-const identitas = ref("");
-const password = ref("");
-const tampilPassword = ref(false);
-const errorIdentitas = ref("");
-const errorPassword = ref("");
-const pesanError = ref("");
+const identitas = ref('')
+const password = ref('')
+const pesanError = ref('')
+const tampilPassword = ref(false)
 
-// 3. Validasi form dan proses autentikasi saat tombol Masuk ditekan
+onMounted(() => {
+  muatKaryawan()
+})
+
 function handleLogin() {
-  // Reset semua pesan error terlebih dahulu
-  errorIdentitas.value = "";
-  errorPassword.value = "";
-  pesanError.value = "";
+  pesanError.value = ''
 
-  // Validasi input kosong & panjang minimal karakter secara spesifik per kolom
-  if (!identitas.value.trim()) {
-    errorIdentitas.value = "Email atau kode karyawan wajib diisi.";
+  const inputUser = identitas.value.trim()
+  const inputPass = password.value.trim()
+
+  if (!inputUser && !inputPass) {
+    pesanError.value = 'Email / kode karyawan dan password wajib diisi.'
+    return
+  }
+  if (!inputUser) {
+    pesanError.value = 'Email atau kode karyawan wajib diisi.'
+    return
+  }
+  if (!inputPass) {
+    pesanError.value = 'Password wajib diisi.'
+    return
+  }
+  if (inputPass.length < 6) {
+    pesanError.value = 'Password minimal 6 karakter.'
+    return
   }
 
-  if (!password.value.trim()) {
-    errorPassword.value = "Password wajib diisi.";
-  } else if (password.value.length < 6) {
-    errorPassword.value = "Password minimal 6 karakter.";
+  muatKaryawan()
+  const cocok = daftarKaryawan.value.find((k) => {
+    const emailKaryawan = (k.email || `${k.kode.toLowerCase()}@simaset.id`).toLowerCase()
+    return (
+      emailKaryawan === inputUser.toLowerCase() ||
+      k.kode.toLowerCase() === inputUser.toLowerCase()
+    )
+  })
+
+  if (!cocok || (cocok.password || '123456') !== inputPass) {
+    pesanError.value = 'Email / kode karyawan atau password tidak sesuai.'
+    return
   }
 
-  if (errorIdentitas.value || errorPassword.value) {
-    return;
-  }
+  sessionStorage.setItem(
+    'simaset_user',
+    JSON.stringify({
+      kode: cocok.kode,
+      email: cocok.email || `${cocok.kode.toLowerCase()}@simaset.id`,
+      nama: cocok.nama,
+      role: cocok.role.toLowerCase(),
+      jabatan: `${cocok.role} - ${cocok.divisi}`
+    })
+  )
 
-  // Cek kecocokan akun karyawan
-  const userCocok = cekLoginKaryawan(identitas.value, password.value);
-  if (!userCocok) {
-    pesanError.value = "Akun tidak ditemukan atau password tidak sesuai.";
-    return;
-  }
-
-  sessionStorage.setItem("simaset_user", JSON.stringify(userCocok));
-  router.push("/");
+  router.push('/')
 }
 </script>
 
 <style scoped>
-.password-field-wrap {
+.login-page {
+  min-height: 100vh;
+  background-color: #0b162c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  box-sizing: border-box;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  background-color: #2563eb;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.5px;
+}
+
+.brand-subtitle {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.login-card {
+  width: 100%;
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.login-card-header {
+  padding: 24px 24px 16px 24px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.login-heading {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.login-desc {
+  margin: 4px 0 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.login-form {
+  padding: 20px 24px 24px 24px;
+}
+
+.password-wrapper {
   position: relative;
 }
 
-.password-field-wrap :deep(input) {
-  padding-right: 54px;
-}
-
-.btn-toggle-pass {
+.toggle-pass-btn {
   position: absolute;
   right: 12px;
-  top: 28px;
-  height: 41px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  bottom: 10px;
   background: none;
   border: none;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: #2563eb;
-  font-size: 0.8rem;
-  font-weight: 700;
-  line-height: 1;
   cursor: pointer;
-  padding: 0 6px;
+  padding: 2px 4px;
 }
 
-.btn-toggle-pass:hover {
+.toggle-pass-btn:hover {
   text-decoration: underline;
+}
+
+.login-action {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.btn-masuk {
+  min-width: 110px;
+}
+
+@media (max-width: 480px) {
+  .login-card-header {
+    padding: 20px 18px 14px 18px;
+  }
+
+  .login-form {
+    padding: 16px 18px 20px 18px;
+  }
+
+  .btn-masuk {
+    width: 100%;
+  }
 }
 </style>

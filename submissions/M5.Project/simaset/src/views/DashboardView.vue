@@ -16,87 +16,85 @@
       </DsButton>
     </div>
 
-    <!-- 4 Kartu Statistik Real-Time dari Pinia Store -->
-    <div class="stats-grid">
-      <DsCard variant="outlined" class="stat-card">
-        <div class="stat-top">
-          <span class="stat-label">Total Aset</span>
-          <span class="stat-icon stat-icon--blue"></span>
-        </div>
-        <div class="stat-value">{{ asetStore.totalAset }}</div>
-        <span class="stat-desc">Seluruh aset terdaftar</span>
-      </DsCard>
-
-      <DsCard variant="outlined" class="stat-card">
-        <div class="stat-top">
-          <span class="stat-label">Tersedia</span>
-          <span class="stat-icon stat-icon--green"></span>
-        </div>
-        <div class="stat-value">{{ asetStore.jumlahTersedia }}</div>
-        <span class="stat-desc">Siap dipinjamkan</span>
-      </DsCard>
-
-      <DsCard variant="outlined" class="stat-card">
-        <div class="stat-top">
-          <span class="stat-label">Dipinjamkan</span>
-          <span class="stat-icon stat-icon--yellow"></span>
-        </div>
-        <div class="stat-value">{{ asetStore.jumlahDipinjam }}</div>
-        <span class="stat-desc">Sedang digunakan</span>
-      </DsCard>
-
-      <DsCard variant="outlined" class="stat-card">
-        <div class="stat-top">
-          <span class="stat-label">Maintenance</span>
-          <span class="stat-icon stat-icon--red"></span>
-        </div>
-        <div class="stat-value">{{ asetStore.jumlahPerbaikan }}</div>
-        <span class="stat-desc">Dalam Perbaikan</span>
-      </DsCard>
+    <!-- 4 Kartu Statistik Menggunakan Komponen Reusable DsStatCard -->
+    <div class="dash-stats-grid">
+      <DsStatCard
+        label="Total Aset"
+        :value="asetStore.totalAset"
+        desc="Seluruh aset terdaftar"
+        variant="blue"
+      />
+      <DsStatCard
+        label="Tersedia"
+        :value="asetStore.jumlahTersedia"
+        desc="Siap dipinjamkan"
+        variant="green"
+      />
+      <DsStatCard
+        label="Dipinjamkan"
+        :value="asetStore.jumlahDipinjam"
+        desc="Sedang digunakan"
+        variant="yellow"
+      />
+      <DsStatCard
+        label="Maintenance"
+        :value="asetStore.jumlahPerbaikan"
+        desc="Dalam Perbaikan"
+        variant="red"
+      />
     </div>
 
-    <!-- Grid Bawah 2 Kolom: Daftar Status Aset Terkini (Kiri) & Komposisi Status Aset (Kanan) -->
+    <!-- Grid Bawah 2 Kolom: Aktivitas Peminjaman Terbaru (Kiri) & Komposisi Status Aset (Kanan) -->
     <div class="dash-bottom-grid">
-      <!-- Kolom Kiri: Langsung Membaca Data Aset dari Pinia Store -->
+      <!-- Kolom Kiri: Transaksi Nyata dari peminjamanStore -->
       <DsCard variant="outlined" class="panel-card">
         <div class="panel-header">
-          <h3 class="panel-title">Status Inventaris Aset</h3>
-          <button type="button" class="action-link" @click="router.push('/aset')">
+          <h3 class="panel-title">Aktivitas Peminjaman Terbaru</h3>
+          <button type="button" class="action-link" @click="router.push('/riwayat')">
             Lihat Semua -&gt;
           </button>
         </div>
 
-        <div class="table-responsive">
+        <div v-if="aktivitasTerbaru.length === 0" class="loading-state" style="padding:28px 20px;">
+          <p style="margin:0; font-size:0.84rem;">Belum ada aktivitas peminjaman tercatat.</p>
+        </div>
+
+        <div v-else class="table-responsive">
           <table class="data-table dash-table">
             <thead>
               <tr>
                 <th>ASET</th>
-                <th>KATEGORI</th>
-                <th>LOKASI</th>
+                <th>PEMINJAM</th>
+                <th>TANGGAL</th>
                 <th>STATUS</th>
               </tr>
             </thead>
             <tbody>
               <tr
-                v-for="item in asetRingkas"
+                v-for="item in aktivitasTerbaru"
                 :key="item.id"
                 class="clickable-row"
-                @click="router.push(`/aset/${item.id}`)"
+                @click="router.push(`/aset/${item.kodeAset}`)"
               >
                 <td>
                   <div class="aset-cell">
                     <div class="aset-thumb"></div>
                     <div>
-                      <div class="font-semibold" style="color:#0f172a;">{{ item.nama }}</div>
-                      <div style="font-size:0.74rem; color:#94a3b8;">{{ item.id }}</div>
+                      <div class="font-semibold" style="color:#0f172a;">{{ item.namaAset }}</div>
+                      <div style="font-size:0.74rem; color:#94a3b8;">{{ item.kodeAset }}</div>
                     </div>
                   </div>
                 </td>
-                <td class="text-nowrap">{{ item.kategori }}</td>
-                <td style="color:#64748b;">{{ item.lokasi }}</td>
+                <td>
+                  <div class="font-semibold" style="color:#0f172a;">{{ item.namaPeminjam }}</div>
+                  <div style="font-size:0.74rem; color:#94a3b8;">{{ item.divisi }}</div>
+                </td>
+                <td class="text-nowrap" style="color:#64748b;">
+                  {{ formatTanggal(item.tglPinjam) }}
+                </td>
                 <td class="text-nowrap">
                   <span :class="['status-pill', warnaStatus(item.status)]">
-                    • {{ labelStatus(item.status) }}
+                    • {{ item.status }}
                   </span>
                 </td>
               </tr>
@@ -162,16 +160,22 @@
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
+import { usePeminjamanStore } from '../stores/peminjamanStore'
+import { useFormat } from '../composables/useFormat'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
+import DsStatCard from '../components/Ds/DsStatCard.vue'
 
-// 1. Inisialisasi router & Pinia store aset
+// 1. Inisialisasi router, Pinia store, & composable format
 const router = useRouter()
 const asetStore = useAsetStore()
+const peminjamanStore = usePeminjamanStore()
+const { formatTanggal, warnaStatus } = useFormat()
 
-// 2. Muat data aset dari Pinia store saat halaman dibuka
+// 2. Muat data aset dan transaksi peminjaman saat halaman dibuka
 onMounted(() => {
   asetStore.muatAset()
+  peminjamanStore.muatPeminjaman()
 })
 
 // 3. Cek role user untuk hak akses tombol "+ Tambah Aset" (Admin & Superadmin)
@@ -181,24 +185,12 @@ const bisaKelolaAset = computed(() => {
   return user && ['superadmin', 'admin'].includes(user.role)
 })
 
-// 4. Ambil maksimal 5 aset dari Pinia store agar selalu sinkron dengan kartu statistik
-const asetRingkas = computed(() => asetStore.daftarAset.slice(0, 5))
+// 4. Ambil maksimal 4 transaksi peminjaman terbaru & hitung persentase komposisi
+const aktivitasTerbaru = computed(() => peminjamanStore.daftarPeminjaman.slice(0, 4))
 
-// 5. Hitung persentase bar komposisi status aset secara dinamis
 function persenStatus(jumlah) {
   if (!asetStore.totalAset) return 0
   return Math.round((jumlah / asetStore.totalAset) * 100)
-}
-
-// 6. Warna & label badge status aset
-function warnaStatus(status) {
-  if (status === 'Tersedia') return 'status-pill--green'
-  if (status === 'Dipinjam') return 'status-pill--yellow'
-  return 'status-pill--red'
-}
-
-function labelStatus(status) {
-  return status === 'Perbaikan' ? 'Maintenance' : status
 }
 </script>
 
@@ -230,71 +222,15 @@ function labelStatus(status) {
   color: #64748b;
 }
 
-/* 4 Kartu Statistik Sejajar */
-.stats-grid {
+.dash-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
-.stat-card {
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.stat-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stat-label {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: #64748b;
-}
-
-.stat-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  display: inline-block;
-}
-
-.stat-icon--blue {
-  background-color: #eff6ff;
-}
-
-.stat-icon--green {
-  background-color: #dcfce7;
-}
-
-.stat-icon--yellow {
-  background-color: #fef3c7;
-}
-
-.stat-icon--red {
-  background-color: #fee2e2;
-}
-
-.stat-value {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.15;
-}
-
-.stat-desc {
-  font-size: 0.76rem;
-  color: #94a3b8;
-}
-
-/* Grid Bawah 2 Kolom */
 .dash-bottom-grid {
   display: grid;
-  grid-template-columns: 1.55fr 1fr;
+  grid-template-columns: 1.85fr 1fr;
   gap: 20px;
   align-items: start;
 }
@@ -321,7 +257,8 @@ function labelStatus(status) {
 
 .dash-table th,
 .dash-table td {
-  padding: 12px 14px;
+  padding: 12px 12px;
+  font-size: 0.82rem;
 }
 
 .clickable-row {
@@ -347,7 +284,6 @@ function labelStatus(status) {
   flex-shrink: 0;
 }
 
-/* Komposisi Status Aset (Kanan) */
 .komposisi-card {
   padding: 20px !important;
 }
@@ -406,18 +342,13 @@ function labelStatus(status) {
   font-weight: 500;
 }
 
-@media (max-width: 1024px) {
-  .stats-grid {
+@media (max-width: 1100px) {
+  .dash-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .dash-bottom-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .stats-grid {
     grid-template-columns: 1fr;
   }
 }
