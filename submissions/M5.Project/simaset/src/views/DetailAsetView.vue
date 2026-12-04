@@ -122,7 +122,7 @@
           </div>
         </DsCard>
 
-        <!-- Kolom Kanan: Riwayat Peminjaman Aset Ini (Data Nyata dari peminjamanStore) -->
+        <!-- Kolom Kanan: Riwayat Peminjaman & Maintenance Aset Ini -->
         <DsCard variant="outlined" class="detail-panel" style="padding:0; overflow:hidden;">
           <div style="padding:20px 20px 14px 20px;">
             <h3 class="detail-panel-title" style="margin:0;">Riwayat Peminjaman Aset Ini</h3>
@@ -138,7 +138,7 @@
             <table class="data-table detail-history-table">
               <thead>
                 <tr>
-                  <th>PEMINJAM</th>
+                  <th>PEMINJAM &amp; CATATAN</th>
                   <th>TGL PINJAM</th>
                   <th>TGL KEMBALI</th>
                   <th>STATUS</th>
@@ -149,6 +149,37 @@
                   <td>
                     <div class="font-semibold" style="color:#0f172a;">{{ riwayat.namaPeminjam }}</div>
                     <div style="font-size:0.74rem; color:#94a3b8;">{{ riwayat.divisi }}</div>
+                    <div
+                      v-if="riwayat.keperluan || (riwayat.status === 'Dikembalikan' && ambilCatatanKembali(riwayat))"
+                      :class="[
+                        'riwayat-note-group',
+                        riwayat.keperluan && riwayat.status === 'Dikembalikan' && ambilCatatanKembali(riwayat)
+                          ? 'riwayat-note-group--2col'
+                          : ''
+                      ]"
+                    >
+                      <div
+                        v-if="riwayat.keperluan"
+                        :class="[
+                          'riwayat-note',
+                          isLogMaintenance(riwayat) ? 'riwayat-note--danger' : 'riwayat-note--pinjam'
+                        ]"
+                      >
+                        <strong>{{ isLogMaintenance(riwayat) ? 'Maintenance:' : 'Keperluan:' }}</strong>
+                        {{ riwayat.keperluan }}
+                      </div>
+                      <div
+                        v-if="riwayat.status === 'Dikembalikan' && ambilCatatanKembali(riwayat)"
+                        :class="[
+                          'riwayat-note',
+                          isCatatanRusak(ambilCatatanKembali(riwayat))
+                            ? 'riwayat-note--danger'
+                            : 'riwayat-note--kembali'
+                        ]"
+                      >
+                        <strong>Catatan Kembali:</strong> {{ ambilCatatanKembali(riwayat) }}
+                      </div>
+                    </div>
                   </td>
                   <td class="text-nowrap" style="color:#64748b;">
                     {{ formatTanggal(riwayat.tglPinjam) }}
@@ -157,8 +188,15 @@
                     {{ riwayat.tglKembali ? formatTanggal(riwayat.tglKembali) : '-' }}
                   </td>
                   <td class="text-nowrap">
-                    <span :class="['status-pill', warnaStatus(riwayat.status)]">
-                      • {{ riwayat.status === 'Dikembalikan' ? 'Selesai' : 'Dipinjam' }}
+                    <span
+                      :class="[
+                        'status-pill',
+                        riwayat.status === 'Maintenance'
+                          ? 'status-pill--red'
+                          : warnaStatus(riwayat.status)
+                      ]"
+                    >
+                      • {{ labelRiwayatStatus(riwayat.status) }}
                     </span>
                   </td>
                 </tr>
@@ -256,6 +294,9 @@
           <div><strong>Aset:</strong> {{ aset.nama }} ({{ aset.id }})</div>
           <div><strong>Peminjam:</strong> {{ transaksiAktif.namaPeminjam }} ({{ transaksiAktif.divisi }})</div>
           <div><strong>Tanggal Pinjam:</strong> {{ formatTanggal(transaksiAktif.tglPinjam) }}</div>
+          <div v-if="transaksiAktif.keperluan">
+            <strong>Keperluan Pinjam:</strong> {{ transaksiAktif.keperluan }}
+          </div>
         </div>
 
         <DsSelect
@@ -312,6 +353,26 @@ const pesanSukses = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
+
+// Helper membaca catatan & deteksi log maintenance / kerusakan
+function ambilCatatanKembali(item) {
+  if (!item) return ''
+  return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
+}
+
+function isLogMaintenance(item) {
+  return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
+}
+
+function isCatatanRusak(teks) {
+  return /rusak|cacat|perbaik|maintenance/i.test(String(teks || ''))
+}
+
+function labelRiwayatStatus(status) {
+  if (status === 'Dikembalikan') return 'Selesai'
+  if (status === 'Maintenance') return 'Maintenance'
+  return 'Dipinjam'
+}
 
 // 2. Muat data aset, transaksi peminjaman, dan karyawan saat halaman dibuka
 onMounted(() => {
@@ -430,7 +491,7 @@ function simpanPeminjaman() {
     divisi: divisiFinal,
     tglPinjam: formPinjam.tglPinjam,
     estimasiKembali: formPinjam.estimasiKembali,
-    keperluan: formPinjam.keperluan
+    keperluan: formPinjam.keperluan.trim()
   })
 
   if (!hasil.sukses) {
@@ -454,12 +515,43 @@ function bukaModalKembali() {
 // 9. Proses Tandai Dikembalikan
 function simpanPengembalian() {
   if (!transaksiAktif.value) return
+  const catatanBersih = formKembali.catatan.trim()
   const hasil = peminjamanStore.kembalikanAset(
     transaksiAktif.value.id,
-    formKembali.catatan,
+    catatanBersih,
     formKembali.kondisi
   )
   if (hasil.sukses) {
+    if (catatanBersih && !ambilCatatanKembali(transaksiAktif.value)) {
+      transaksiAktif.value.catatanPengembalian = catatanBersih
+    }
+
+    // Jika dikembalikan Rusak Berat, otomatis buat log Maintenance merah juga
+    if (hasil.statusAset === 'Perbaikan') {
+      const hariIni = new Date().toISOString().slice(0, 10)
+      peminjamanStore.daftarPeminjaman.unshift({
+        id: `MNT-${Date.now()}`,
+        kodeAset: aset.value.id,
+        namaAset: aset.value.nama,
+        kodePeminjam: 'MAINTENANCE',
+        namaPeminjam: 'Tim Maintenance / IT',
+        divisi: 'Perbaikan Inventaris',
+        tglPinjam: hariIni,
+        estimasiKembali: '',
+        tglKembali: '',
+        keperluan: catatanBersih
+          ? `Barang rusak dan lagi diperbaiki (${catatanBersih})`
+          : 'Barang rusak dan lagi diperbaiki',
+        catatanPengembalian: '',
+        isMaintenance: true,
+        status: 'Maintenance'
+      })
+    }
+
+    localStorage.setItem(
+      'simaset_peminjaman',
+      JSON.stringify(peminjamanStore.daftarPeminjaman)
+    )
     modalKembaliTerbuka.value = false
     pesanSukses.value =
       hasil.statusAset === 'Perbaikan'
@@ -536,7 +628,7 @@ function simpanPengembalian() {
 
 .detail-bottom-grid {
   display: grid;
-  grid-template-columns: 0.9fr 1.3fr;
+  grid-template-columns: 0.85fr 1.35fr;
   gap: 20px;
   align-items: start;
 }
@@ -557,6 +649,44 @@ function simpanPengembalian() {
 .detail-history-table td {
   padding: 12px 12px;
   font-size: 0.82rem;
+  vertical-align: top;
+}
+
+.riwayat-note-group {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.riwayat-note-group--2col {
+  grid-template-columns: repeat(2, minmax(135px, 1fr));
+  min-width: 280px;
+}
+
+.riwayat-note {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
+.riwayat-note--pinjam {
+  background-color: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.riwayat-note--kembali {
+  background-color: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.riwayat-note--danger {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
 .spec-list {

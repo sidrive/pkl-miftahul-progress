@@ -3264,3 +3264,19 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 
 - **Kesulitan:** saya menemukan celah alur bisnis dan responsif mobile yang baru terlihat ketika coba langsung dari UI seperti admin yang bisa mengedit paksa status aset yang sedang dipinjam, pengembalian barang dalam kondisi rusak berat, sampai tampilan sidebar dan kartu statistik yang terlalu penuh di layar HP (termasuk sempat bentrok dengan class CSS global sebelum dipisahkan menjadi `.dash-stats-grid`). Selain itu juga perlu menjaga biar tiap penyempurnaan logika tetap tersinkronisasi di `asetStore.js`, `peminjamanStore.js`, dan seluruh tampilan tanpa merusak struktur komponen `Ds*` yang sudah ada.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-04
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T5
+- **Status:** ---
+- **Capaian:** sambil menunggu mentor untuk evaluasi, saya melakukan sedikit perbaikan tampilan dan perbaikan bug pada aplikasi, pengecekan ulang alur *end-to-end* SIMASET untuk persiapan sesi evaluasi bersama mentor (mulai dari login RBAC 3 role `superadmin`/`admin`/`staff`, kelola data karyawan, tambah & edit aset, sampai siklus peminjaman dan pengembalian).
+  - Menambahkan fitur autocomplete/saran lokasi penyimpanan yang sudah ada pada form Tambah & Edit Aset (`FormAsetView.vue`) agar input lokasi lebih cepat dan konsisten.
+  - Menampilkan informasi **Keperluan Pinjam** dan **Catatan Pengembalian** secara sejajar berdampingan di tabel **Detail Aset** (`DetailAsetView.vue`) dan **Riwayat Peminjaman** (`RiwayatPeminjamanView.vue`), sekaligus menampilkannya di modal konfirmasi pengembalian.
+  - Menambahkan pencatatan log otomatis berwarna merah di riwayat aset setiap kali barang masuk status **Maintenance** (baik lewat form tambah/edit aset maupun saat dikembalikan dalam kondisi Rusak Berat) dengan keterangan *"Barang rusak dan lagi diperbaiki"*, serta menutup log tersebut otomatis saat perbaikan selesai.
+  - [Tambahkan 1 kalimat hasil demo end-to-end & revisi dari Mas Ikhun setelah sesi selesai]
+- **Kesulitan:** mastiin seluruh detail kecil dan *edge case* (seperti tampilan catatan pengembalian yang awalnya belum muncul di tabel, penataan posisi kotak catatan agar sejajar rapi, sampai sinkronisasi riwayat status maintenance) berjalan mulus di tampilan desktop maupun responsif HP tanpa merusak alur data yang sudah ada di Pinia store.
+<!-- ENTRY END -->
