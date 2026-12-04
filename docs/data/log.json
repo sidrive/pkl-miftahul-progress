@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-04",
+    "task": "M5.W3.T5",
+    "status": "---",
+    "capaian": "sambil menunggu mentor untuk evaluasi, saya melakukan sedikit perbaikan tampilan dan perbaikan bug pada aplikasi, pengecekan ulang alur *end-to-end* SIMASET untuk persiapan sesi evaluasi bersama mentor (mulai dari login RBAC 3 role `superadmin`/`admin`/`staff`, kelola data karyawan, tambah & edit aset, sampai siklus peminjaman dan pengembalian).",
+    "kesulitan": "mastiin seluruh detail kecil dan *edge case* (seperti tampilan catatan pengembalian yang awalnya belum muncul di tabel, penataan posisi kotak catatan agar sejajar rapi, sampai sinkronisasi riwayat status maintenance) berjalan mulus di tampilan desktop maupun responsif HP tanpa merusak alur data yang sudah ada di Pinia store."
+  },
+  {
     "date": "2026-12-03",
     "task": "M5.W3.T4.1",
     "status": "done",
