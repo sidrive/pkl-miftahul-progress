@@ -159,10 +159,16 @@ const opsiFilterStatus = [
   { value: 'Perbaikan', label: 'Status: Maintenance' }
 ]
 
-// 5. Fungsi penyaring daftar aset berdasarkan nama, kode, kategori, lokasi, dan status
+// Helper ambil nomor urut dari kode aset (misal AST-007 -> 7)
+function ambilNomorKode(id) {
+  const match = String(id || '').match(/(\d+)/)
+  return match ? parseInt(match[1], 10) : 0
+}
+
+// 5. Fungsi penyaring & pengurutan daftar aset (aset/kode terbaru di awal, aset lama di akhir)
 function jalankanFilter() {
   const query = kataKunci.value.trim().toLowerCase()
-  asetTersaring.value = asetStore.daftarAset.filter((item) => {
+  const hasil = asetStore.daftarAset.filter((item) => {
     const cocokCari =
       item.nama.toLowerCase().includes(query) ||
       item.id.toLowerCase().includes(query) ||
@@ -170,6 +176,12 @@ function jalankanFilter() {
       item.lokasi.toLowerCase().includes(query)
     const cocokStatus = filterStatus.value === 'Semua' || item.status === filterStatus.value
     return cocokCari && cocokStatus
+  })
+
+  asetTersaring.value = [...hasil].sort((a, b) => {
+    const selisihNomor = ambilNomorKode(b.id) - ambilNomorKode(a.id)
+    if (selisihNomor !== 0) return selisihNomor
+    return String(b.id).localeCompare(String(a.id))
   })
   halamanAktif.value = 1
 }

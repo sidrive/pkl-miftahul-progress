@@ -146,7 +146,7 @@
               </thead>
               <tbody>
                 <tr v-for="riwayat in riwayatAsetIni" :key="riwayat.id">
-                  <td>
+                  <td class="riwayat-note-cell">
                     <div class="font-semibold" style="color:#0f172a;">{{ riwayat.namaPeminjam }}</div>
                     <div style="font-size:0.74rem; color:#94a3b8;">{{ riwayat.divisi }}</div>
                     <div
@@ -172,12 +172,20 @@
                         v-if="riwayat.status === 'Dikembalikan' && ambilCatatanKembali(riwayat)"
                         :class="[
                           'riwayat-note',
-                          isCatatanRusak(ambilCatatanKembali(riwayat))
+                          tipeCatatanKembali(riwayat) === 'danger'
                             ? 'riwayat-note--danger'
-                            : 'riwayat-note--kembali'
+                            : tipeCatatanKembali(riwayat) === 'warning'
+                              ? 'riwayat-note--warning'
+                              : 'riwayat-note--kembali'
                         ]"
                       >
                         <strong>Catatan Kembali:</strong> {{ ambilCatatanKembali(riwayat) }}
+                        <span
+                          v-if="tipeCatatanKembali(riwayat) === 'warning'"
+                          class="perlu-perbaikan-tag"
+                        >
+                          • perlu perbaikan
+                        </span>
                       </div>
                     </div>
                   </td>
@@ -248,18 +256,55 @@
           />
         </div>
 
-        <div class="form-row-2">
+        <div class="form-row-2 tanggal-pinjam-row">
           <DsInput
             v-model="formPinjam.tglPinjam"
             label="Tanggal Pinjam"
             type="date"
           />
-          <DsInput
-            v-model="formPinjam.estimasiKembali"
-            label="Estimasi Kembali"
-            type="date"
-            :min="formPinjam.tglPinjam"
-          />
+          <div class="estimasi-kembali-wrap">
+            <DsInput
+              v-model="formPinjam.estimasiKembali"
+              label="Estimasi Kembali"
+              type="date"
+              :min="formPinjam.tglPinjam || undefined"
+            />
+            <button
+              type="button"
+              class="kalender-mini-btn"
+              @click="toggleKalenderEstimasi"
+            >
+              {{ kalenderTerbuka ? 'Tutup Kalender' : 'Pilih via Kalender' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Kalender ringkas di dalam modal agar aman di layar HP tanpa keluar frame -->
+        <div v-if="kalenderTerbuka" class="mini-kalender-box">
+          <div class="mini-kalender-head">
+            <button type="button" class="mini-kalender-nav" @click="geserBulan(-1)">&lsaquo;</button>
+            <span class="mini-kalender-title">{{ labelBulanKalender }}</span>
+            <button type="button" class="mini-kalender-nav" @click="geserBulan(1)">&rsaquo;</button>
+          </div>
+          <div class="mini-kalender-hari">
+            <span v-for="h in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']" :key="h">{{ h }}</span>
+          </div>
+          <div class="mini-kalender-grid">
+            <span
+              v-for="(sel, idx) in daftarHariKalender"
+              :key="idx"
+              :class="[
+                'mini-kalender-tgl',
+                !sel.iso ? 'mini-kalender-tgl--kosong' : '',
+                sel.terlarang ? 'mini-kalender-tgl--disabled' : '',
+                formPinjam.estimasiKembali === sel.iso ? 'mini-kalender-tgl--aktif' : ''
+              ]"
+              :disabled="!sel.iso || sel.terlarang"
+              @click="pilihTanggalKalender(sel)"
+            >
+              {{ sel.hari || '' }}
+            </span>
+          </div>
         </div>
 
         <div class="form-field">
@@ -353,8 +398,73 @@ const pesanSukses = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
+const kalenderTerbuka = ref(false)
 
-// Helper membaca catatan & deteksi log maintenance / kerusakan
+const patokanBulan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+
+const namaBulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+]
+
+const labelBulanKalender = computed(() => {
+  const thn = patokanBulan.value.getFullYear()
+  const bln = patokanBulan.value.getMonth()
+  return `${namaBulan[bln]} ${thn}`
+})
+
+const daftarHariKalender = computed(() => {
+  const thn = patokanBulan.value.getFullYear()
+  const bln = patokanBulan.value.getMonth()
+  const hariPertama = new Date(thn, bln, 1).getDay()
+  const jumlahHari = new Date(thn, bln + 1, 0).getDate()
+  const batasMin = formPinjam.tglPinjam || ''
+  const hasil = []
+
+  for (let i = 0; i < hariPertama; i++) {
+    hasil.push({ hari: '', iso: '', terlarang: true })
+  }
+
+  for (let d = 1; d <= jumlahHari; d++) {
+    const mm = String(bln + 1).padStart(2, '0')
+    const dd = String(d).padStart(2, '0')
+    const iso = `${thn}-${mm}-${dd}`
+    hasil.push({
+      hari: d,
+      iso,
+      terlarang: Boolean(batasMin && iso < batasMin)
+    })
+  }
+
+  return hasil
+})
+
+function toggleKalenderEstimasi() {
+  const sumber = formPinjam.estimasiKembali || formPinjam.tglPinjam
+  if (sumber) {
+    const [y, m] = sumber.split('-').map(Number)
+    if (y && m) {
+      patokanBulan.value = new Date(y, m - 1, 1)
+    }
+  }
+  kalenderTerbuka.value = !kalenderTerbuka.value
+}
+
+function geserBulan(delta) {
+  patokanBulan.value = new Date(
+    patokanBulan.value.getFullYear(),
+    patokanBulan.value.getMonth() + delta,
+    1
+  )
+}
+
+function pilihTanggalKalender(sel) {
+  if (!sel?.iso || sel.terlarang) return
+  formPinjam.estimasiKembali = sel.iso
+  kalenderTerbuka.value = false
+}
+
+// Helper membaca catatan & deteksi kondisi pengembalian / maintenance
 function ambilCatatanKembali(item) {
   if (!item) return ''
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
@@ -364,8 +474,17 @@ function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
 }
 
-function isCatatanRusak(teks) {
-  return /rusak|cacat|perbaik|maintenance/i.test(String(teks || ''))
+function tipeCatatanKembali(item) {
+  const kondisi = String(item?.kondisiKembali || '').toLowerCase()
+  const catatan = ambilCatatanKembali(item).toLowerCase()
+
+  if (kondisi === 'rusak berat' || /rusak berat|pecah|hancur|total/i.test(catatan)) {
+    return 'danger'
+  }
+  if (kondisi === 'rusak ringan' || /rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
+    return 'warning'
+  }
+  return 'kembali'
 }
 
 function labelRiwayatStatus(status) {
@@ -451,6 +570,7 @@ function bukaModalPinjam() {
   if (!aset.value || aset.value.status !== 'Tersedia') return
   errorModal.value = ''
   pesanSukses.value = ''
+  kalenderTerbuka.value = false
   const hariIni = new Date().toISOString().slice(0, 10)
   Object.assign(formPinjam, {
     namaPeminjam: '',
@@ -499,6 +619,7 @@ function simpanPeminjaman() {
     return
   }
 
+  kalenderTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Berhasil mencatat peminjaman ${aset.value.nama} kepada ${namaFinal}.`
 }
@@ -628,7 +749,7 @@ function simpanPengembalian() {
 
 .detail-bottom-grid {
   display: grid;
-  grid-template-columns: 0.85fr 1.35fr;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.45fr);
   gap: 20px;
   align-items: start;
 }
@@ -652,23 +773,34 @@ function simpanPengembalian() {
   vertical-align: top;
 }
 
+.riwayat-note-cell {
+  min-width: 240px;
+  width: 100%;
+}
+
 .riwayat-note-group {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-  margin-top: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
 }
 
 .riwayat-note-group--2col {
-  grid-template-columns: repeat(2, minmax(135px, 1fr));
-  min-width: 280px;
+  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  min-width: 320px;
+  align-items: stretch;
 }
 
 .riwayat-note {
-  padding: 5px 8px;
+  padding: 6px 9px;
   border-radius: 6px;
   font-size: 0.73rem;
-  line-height: 1.4;
+  line-height: 1.38;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 
 .riwayat-note--pinjam {
@@ -683,10 +815,125 @@ function simpanPengembalian() {
   border: 1px solid #bbf7d0;
 }
 
+.riwayat-note--warning {
+  background-color: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
 .riwayat-note--danger {
   background-color: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fecaca;
+}
+
+.perlu-perbaikan-tag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #ea580c;
+}
+
+.estimasi-kembali-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.kalender-mini-btn {
+  align-self: flex-start;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.kalender-mini-btn:hover {
+  background: #e2e8f0;
+}
+
+.mini-kalender-box {
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  border-radius: 10px;
+  padding: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.mini-kalender-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.mini-kalender-nav {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.mini-kalender-hari {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.mini-kalender-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.mini-kalender-tgl {
+  border: 1px solid transparent;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.74rem;
+  padding: 5px 0;
+  border-radius: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mini-kalender-tgl:hover:not(:disabled) {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.mini-kalender-tgl--aktif {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.mini-kalender-tgl--disabled {
+  color: #cbd5e1;
+  background: #f1f5f9;
+  cursor: not-allowed;
+}
+
+.mini-kalender-tgl--kosong {
+  background: transparent;
+  pointer-events: none;
 }
 
 .spec-list {
@@ -751,7 +998,23 @@ function simpanPengembalian() {
 
 @media (max-width: 960px) {
   .detail-bottom-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .riwayat-note-cell {
+    min-width: 240px;
+  }
+
+  .riwayat-note-group--2col {
+    grid-template-columns: repeat(2, minmax(135px, 1fr));
+    min-width: 280px;
+  }
+
+  .tanggal-pinjam-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 }
 </style>

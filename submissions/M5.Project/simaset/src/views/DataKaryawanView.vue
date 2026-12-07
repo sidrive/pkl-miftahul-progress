@@ -10,7 +10,7 @@
 
     <div class="filter-bar">
       <div class="filter-search">
-        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat . . ." />
+        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat / role . . ." />
       </div>
       <div class="filter-select">
         <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
@@ -255,17 +255,19 @@ const opsiRole = [
   { value: 'Superadmin', label: 'Superadmin (Akses Penuh)' }
 ]
 
-// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, dan dropdown divisi
+// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, role, dan dropdown divisi
 function jalankanFilter() {
   const query = kataKunci.value.trim().toLowerCase()
   karyawanTersaring.value = daftarKaryawan.value.filter((item) => {
     const emailItem = (item.email || `${item.kode.toLowerCase()}@simaset.id`).toLowerCase()
     const alamatItem = (item.alamat || '').toLowerCase()
+    const roleItem = (item.role || '').toLowerCase()
     const cocokCari =
       item.nama.toLowerCase().includes(query) ||
       item.kode.toLowerCase().includes(query) ||
       emailItem.includes(query) ||
-      alamatItem.includes(query)
+      alamatItem.includes(query) ||
+      roleItem.includes(query)
     const cocokDivisi = filterDivisi.value === 'Semua' || item.divisi === filterDivisi.value
     return cocokCari && cocokDivisi
   })
@@ -433,7 +435,17 @@ function simpanKaryawan() {
       }
       form.password = passwordBaru.value.trim()
     }
+    const karyawanLama = daftarKaryawan.value.find((k) => k.kode === kodeAsliEdit.value)
+    const namaLama = karyawanLama ? karyawanLama.nama : form.nama
+
     ubahKaryawan(kodeAsliEdit.value, form)
+    peminjamanStore.sinkronkanKaryawan({
+      kode: form.kode,
+      namaLama,
+      nama: form.nama,
+      divisi: form.divisi
+    })
+    peminjamanStore.muatPeminjaman()
 
     // Sinkronkan sessionStorage & beritahu AppLayout jika akun sendiri diperbarui
     if (sedangEditAkunSendiri.value) {

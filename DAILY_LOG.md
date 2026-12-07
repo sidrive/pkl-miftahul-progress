@@ -3280,3 +3280,27 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [Tambahkan 1 kalimat hasil demo end-to-end & revisi dari Mas Ikhun setelah sesi selesai]
 - **Kesulitan:** mastiin seluruh detail kecil dan *edge case* (seperti tampilan catatan pengembalian yang awalnya belum muncul di tabel, penataan posisi kotak catatan agar sejajar rapi, sampai sinkronisasi riwayat status maintenance) berjalan mulus di tampilan desktop maupun responsif HP tanpa merusak alur data yang sudah ada di Pinia store.
 <!-- ENTRY END -->
+
+---
+
+# Bulan 6
+
+## 2026-12-07 // Bulan 6 - Minggu 1
+
+<!-- Masuk Bulan 6 PKL, tapi tanggal pengerjaan bulan 5 minggu 4-->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T
+- **Status:** ---
+- **Capaian:** update aplikasi `simaset` dan pencarian bug
+   - di halaman `superadmin` sekarang search udah bisa cari berdasarkan role (sebelumnya belum bisa), 
+   - fix bug divisi dan nama peminjam di riwayat peminjaman / detail aset supaya ikut tersinkron saat data karyawan di-edit (baik pas dipinjamkan atau udah dikembalikan), dan udah dites setelah clear localstorage. hasilnya udah sesuai dengan data karyawan yang ada. 
+   - pada halaman `riwayat aset` dan `daftar aset`, kalau aset di edit pada halaman daftar aset di riwayat aset dia tidak ter update / ngikut perubahan. sekarang udah saya fix dengan menambahin fungsi `sinkronkanAset()` di `peminjamanStore.js` dan manggil di `FormAsetView.vue` waktu edit aset disimpan supaya nama aset di riwayat ikut ter-update.
+   - di halaman daftar aset, urutan list sebelumnya bikin aset lama (`AST-001` dst.) muncul di awal setelah aset baru, sekarang udah saya fix di `DaftarAsetView.vue` biar aset/kode terbaru tampil di paling awal dan aset lama di akhir. nah selain itu form tambah aset, kalau ngetik kode aset yang udah ada sekarang langsung muncul pemberitahuan peringatan secara real-time tanpa harus nunggu klik simpan aset dulu (lewat `kodeDuplikatRealTime` di form aset).
+   - pas barang dikembalikan, sebelumnya kotak catatan kembali masih hijau aja padahal kondisinya rusak berat atau rusak ringan. sekarang udah saya fix biar kalau rusak berat kotak catatan kembalinya warna merah, dan kalau rusak ringan warna oren plus ada tulisan kecil `perlu perbaikan` biar langsung kelihatan bedanya.
+   - pas lagi coba edit aset di `FormAsetView.vue`, saya nemu kalau kondisi fisik `Sangat Baik` atau `Baik` tapi statusnya `Maintenance` kan ga nyambung. nah jadi sekarang udah saya fix biar kalau kondisi `Sangat Baik` atau `Baik` statusnya otomatis ngarah ke `Tersedia` (dan opsi maintenance dinonaktifkan), kalau `Rusak Berat` otomatis ngarah ke `Maintenance / Dalam Perbaikan`, sedangkan kalau `Rusak Ringan` tetap fleksibel bisa `Tersedia` atau `Maintenance` sesuai kebutuhan. udah dites ubah-ubah kondisi di form edit dan statusnya langsung menyesuaikan.
+   - Polish Tampilan Detail Aset & Kalender Estimasi Kembali, jadi saya lanjutkan polish beberapa bagian di `DetailAsetView.vue`. pertama ngerapihin kotak catatan riwayat peminjaman (keperluan/maintenance dan catatan kembali) biar tetap berdampingan kiri-kanan dan ringkas di tampilan desktop maupun pas dicek di layar HP. kedua nambahin fitur kalender mini di modal peminjaman buat milih tanggal estimasi kembali supaya pas dibuka di tampilan HP kalendernya tetap rapi di dalam form dan ga keluar frame layar. sempat nemu bug kecil 2 kotak kosong sebelum tanggal 1 ikut berwarna biru karena kondisi string kosong dianggap aktif, udah langsung ketemu penyebabnya (`sel.iso && ...`).
+   - perbaikan pada form tambah aset, dimana sebelum nya bisa menamnahkan aset tapi `nomor seri` aset nya kosong, sekarang udah di fix kan juga kalau mau menambahkan aset form tidak ada yang boleh kosong dan harus berisi semua.
+- **Kesulitan:** ---
+<!-- ENTRY END -->
