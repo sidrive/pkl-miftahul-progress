@@ -532,10 +532,19 @@
   - [ ] <!-- id: M5.W3.T4.1 --> **[Wajib Refleksi] Polish Pass untuk `T3`+`T4`** (sama seperti `T2.1`, checklist penuh): edge case (form aset kosong/invalid, coba pinjam aset yang statusnya bukan Tersedia dari UI langsung — harus benar-benar tercegah bukan cuma disabled visual), 3 state di semua operasi data aset/peminjaman, cek responsive, checklist UI/UX
   - [ ] <!-- id: M5.W3.T5 --> **Evaluasi Minggu ini (satu-satunya sesi bareng mentor minggu ini):** demo alur END-TO-END (login sebagai tiap role → akses dibatasi sesuai RBAC → kelola data karyawan → kelola aset → pinjam aset → tandai dikembalikan → cek riwayat), **mentor terapkan standar kualitas penuh** (coba edge case yang BELUM disebut di modul, cek responsive, cek konsistensi lintas SEMUA halaman termasuk yang baru), **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif wajib** + isi refleksi capaian/kesulitan di modul
 
-### Minggu 4
+### Minggu 4 (7 – 11 Desember 2026)
 
-- [ ] <!-- id: M5.W4.T1 --> Implementasi fitur inti #3
-- [ ] <!-- id: M5.W4.T2 --> Integrasi API/dummy data
+> 📘 Modul pembelajaran: lanjutan [`docs/modules/Modul-M5/M5-W3-fitur-inti.md`](../docs/modules/Modul-M5/M5-W3-fitur-inti.md) — scope minggu ini SAMA dengan sisa `M5.W3`, bukan topik baru, jadi tidak ada modul baru.
+> 🧭 **Wajib baca lagi:** [`docs/PANDUAN_BELAJAR_DAN_AI.md`](../docs/PANDUAN_BELAJAR_DAN_AI.md) — Standar Kualitas Project Mandiri tetap berlaku penuh.
+> 🗓️ ⚠️ **Tidak ada entry `DAILY_LOG.md` sama sekali untuk 3–6 Desember 2026** (4 hari kerja kosong) — `M5.W3.T4`, `T4.1`, dan `T5` (evaluasi) dari minggu lalu **belum dikerjakan/dilog sama sekali** (dicek juga langsung ke kode: `RiwayatPeminjamanView.vue` masih skeleton persis seperti `M5.W2`, `asetStore.js` belum ada state/aksi transaksi). **Mentor: cek dulu ke Gazi apa yang terjadi** (beban kerja, kendala teknis, atau hal pribadi) sebelum mulai minggu ini — ini pola yang BEDA dari biasanya (sebelumnya Gazi selalu log progres parsial meski di bawah tekanan waktu, seperti `M5.W2`).
+>
+> **Scope minggu ini: selesaikan carry-over dari `M5.W3`, BUKAN topik baru** — item `M5.W3.T4`/`T4.1`/`T5` di atas tetap dipakai ID-nya (centang di situ kalau sudah selesai, bukan dibuat ID baru), karena ini pekerjaan yang sama yang tertunda, bukan pekerjaan baru. Ini juga **minggu terakhir Bulan 5** — sisa fitur SIMASET yang belum sempat (kalau ada) lanjut di `Bulan 6 Minggu 1` ("lanjutan fitur project internal, sisa dari bulan 5"), jadi TIDAK perlu dipaksakan selesai 100% minggu ini kalau memang butuh waktu lebih, terutama setelah jeda tanpa progres ini.
+
+- Lanjutkan & selesaikan (lihat `M5.W3` di atas untuk deskripsi lengkap, TIDAK diulang di sini):
+  - [ ] Selesaikan `M5.W3.T4` — Alur Peminjaman & Pengembalian + perbaikan status pengembalian
+  - [ ] Selesaikan `M5.W3.T4.1` — **[Wajib Refleksi]** Polish Pass untuk `T3`+`T4`
+  - [ ] <!-- id: M5.W4.T1 --> **[Wajib Refleksi]** Sebelum lanjut: ceritakan jujur di `DAILY_LOG.md` apa yang terjadi 3–6 Desember (kenapa tidak sempat lanjut/log) — bukan untuk dihukum, tapi supaya pola kerja & kendalanya kelihatan dan bisa dicarikan solusinya kalau berulang
+  - [ ] <!-- id: M5.W4.T2 --> **Evaluasi Minggu ini & Penutup Bulan 5 (satu-satunya sesi bareng mentor minggu ini):** gabungan evaluasi `M5.W3.T5` yang tertunda — demo alur END-TO-END (login tiap role → RBAC → kelola data karyawan → kelola aset → pinjam aset → tandai dikembalikan → cek riwayat), **mentor terapkan standar kualitas penuh**, **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, bahas hasil `T1` (refleksi soal jeda 3-6 Des), **+ retrospektif wajib Penutup Bulan 5**: "dari requirement awal (`M5.W1`) sampai sekarang, bagian mana dari SIMASET yang paling kamu banggakan, dan bagian mana yang masih terasa kurang matang?" + isi refleksi capaian/kesulitan di modul
 
 ---
 

@@ -1508,12 +1508,12 @@
         "tasks": [
           {
             "id": "M5.W4.T1",
-            "text": "Implementasi fitur inti #3",
+            "text": "**[Wajib Refleksi]** Sebelum lanjut: ceritakan jujur di `DAILY_LOG.md` apa yang terjadi 3–6 Desember (kenapa tidak sempat lanjut/log) — bukan untuk dihukum, tapi supaya pola kerja & kendalanya kelihatan dan bisa dicarikan solusinya kalau berulang",
             "done": false
           },
           {
             "id": "M5.W4.T2",
-            "text": "Integrasi API/dummy data",
+            "text": "**Evaluasi Minggu ini & Penutup Bulan 5 (satu-satunya sesi bareng mentor minggu ini):** gabungan evaluasi `M5.W3.T5` yang tertunda — demo alur END-TO-END (login tiap role → RBAC → kelola data karyawan → kelola aset → pinjam aset → tandai dikembalikan → cek riwayat), **mentor terapkan standar kualitas penuh**, **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, bahas hasil `T1` (refleksi soal jeda 3-6 Des), **+ retrospektif wajib Penutup Bulan 5**: \"dari requirement awal (`M5.W1`) sampai sekarang, bagian mana dari SIMASET yang paling kamu banggakan, dan bagian mana yang masih terasa kurang matang?\" + isi refleksi capaian/kesulitan di modul",
             "done": false
           }
         ]
