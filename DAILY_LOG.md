@@ -3219,3 +3219,64 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - **`AppLayout.vue` & `router/index.js`:** Menambahin route edit aset, ngunci sidebar biar supaya gak ikut ter scroll ke bawah, menjaga menu *Daftar Aset* tetap aktif waktu masuk ke detail/tambah/edit aset, dan merapikan breadcrumb topbar (`SIMASET / Daftar Aset / Detail Aset`).
 - **Kesulitan:** untuk pengerjaan ini jujur aja yang cukup rumit itu kodenya yang panjang dan logic yang banyak. nah pada awal ngerjain ada perbedaan layout antara `DashboardView.vue` dan desain Figma serta posisi footer sidebar yang ikut ter-scroll ke bawah, tapi udah diperbaiki dengan menyesuaikan grid dashboard dan mengatur sidebar menjadi `sticky` setinggi `100vh`. selain itu perlu teliti memastikan state form di `FormAsetView.vue` ter-reset otomatis biar data lama saat edit gak nyangkut waktu pindah ke halaman tambah aset, serta mencatat bahwa panel riwayat peminjaman di detail aset masih berupa data sementara sebelum dihubungkan ke transaksi nyata di task berikutnya (`M5.W3.T4`). ada bug juga pada bagian detail aset yang dimana tampilan footernya malah gak nge-highlight bagian `Daftar Aset`, tapi udah saya perbaiki dan sesuaikan pada `AppLayout.vue` nya.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-03
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T4
+- **Status:** done
+- **Capaian:** jadi saya udah buat alur peminjaman dan pengembalian aset secara utuh yang saling tersinkronisasi antara `asetStore.js` dan store transaksi baru `peminjamanStore.js` (disimpan ke `localStorage`):
+  - **`src/stores/peminjamanStore.js`:** buat Pinia store transaksi peminjaman berisi `daftarPeminjaman`, `riwayatPerAset`, `peminjamanAktifByAset`, serta action `catatPeminjaman` (otomatis ngubah status aset di `asetStore` jadi `Dipinjam`) dan `kembalikanAset` (otomatis mengisi tanggal kembali, memperbarui kondisi aset, dan mengembalikan status aset menjadi `Tersedia`).
+  - **`DetailAsetView.vue`:** ngaktifkan tombol **Pinjamkan Aset** (otomatis nonaktif/disabled kalau status aset bukan `Tersedia`), menambahin tombol **Kembalikan Aset** saat aset berstatus `Dipinjam`, buat modal peminjaman yang mengambil daftar karyawan dari `useKaryawan.js`, serta menyambungkan panel **Riwayat Peminjaman Aset Ini** ke transaksi nyata berdasarkan kode aset (sehingga aset baru tidak lagi menampilkan riwayat palsu).
+  - **`RiwayatPeminjamanView.vue` & `DashboardView.vue`:** Mengganti tampilan kosong riwayat peminjaman menjadi tabel transaksi nyata lengkap dengan pencarian, filter status (`Semua`, `Dipinjamkan`, `Dikembalikan`), modal `+ Catat Peminjaman`, tombol aksi `Kembalikan`, dan `DsPagination`, sekaligus menyinkronkan tabel *Aktivitas Peminjaman Terbaru* di Dashboard.
+  - **Peringkasan Kode & Komponen Reusable (`useFormat.js` & `DsStatCard.vue`):** Memindahkan helper yang berulang (`formatTanggal`, `warnaStatus`, `labelStatus`) ke composable `src/composables/useFormat.js` dan mengekstrak kartu statistik Dashboard menjadi komponen `src/components/Ds/DsStatCard.vue` supaya kode di setiap halaman lebih ringkas dan mudah dirawat.
+  - **Alasan pilihan desain alur "Dikembalikan":** Saya milih makai **Modal Konfirmasi Pengembalian (`DsModal`)** yang bisa diakses dari 2 tempat sekaligus—langsung di halaman `DetailAsetView.vue` (tombol *Kembalikan Aset*) dan di baris tabel `RiwayatPeminjamanView.vue` (tombol *Kembalikan*). ini jauh lebih baik kalau dibanding kalau cuma pakai 1 tombol langsung tanpa popup atau hanya ditaruh di 1 halaman aja, karna: 
+  `(1)` mencegah salah klik waktu memproses pengembalian barang, 
+  `(2)` memungkinkan admin mencatat kondisi fisik terbaru dan kelengkapan aset saat dikembalikan, 
+  `(3)` mempercepat kerja admin karna bisa langsung memproses pengembalian dari halaman mana pun yang lagi dibuka tanpa perlu bolak balik mencari aset lagi.
+- **Kesulitan:** pada pengerjaan task ini dan beberapa perubahan file perlu teliti untuk menjaga sinkronisasi dua Pinia store (`asetStore` dan `peminjamanStore`) biar tiap kali transaksi dicatat atau dikembalikan, status aset, kartu statistik Dashboard, dan riwayat di Detail Aset langsung berubah bersamaan tanpa harus refresh halaman. selain itu juga harus mastiin data awal transaksi peminjaman konsisten dengan status awal aset di `asetStore`, serta merapikan fungsi format berulang ke dalam composable `useFormat.js` dan komponen `DsStatCard.vue`.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T4.1
+- **Status:** done
+- **Capaian:** saya udah melakukan Polish Pass dan pengujian langsung dari antarmuka (UI) pada seluruh alur inventaris aset (`T3`) dan transaksi peminjaman/pengembalian (`T4`), dengan hasil temuan dan perbaikan sebagai berikut:
+
+  - **Uji Wajib Tombol "Pinjamkan Aset" pada Status Non-`Tersedia`:** nguji langsung pada aset berstatus `Dipinjam` (`AST-002`) dan `Maintenance/Perbaikan` (`AST-005`). nah tombol **Pinjamkan Aset** di `DetailAsetView.vue` benar benar nonaktif (`disabled`), serta modal gak bisa dipicu lewat klik biasa maupun manipulasi UI karna fungsi `bukaModalPinjam()` dan `peminjamanStore.catatPeminjaman()` melakukan pengecekan ulang status `aset.status === 'Tersedia'` di balik layar (sekalipun atribut `disabled` dihapus via Inspect Element). Selain itu, dropdown pilih aset di modal `+ Catat Peminjaman` (`RiwayatPeminjamanView.vue`) juga otomatis nyaring hanya aset yang berstatus `Tersedia`.
+
+  - **Perbaikan Celah Integritas Status saat Edit Aset (`FormAsetView.vue`):** waktu menguji halaman Edit Aset sebagai Admin/Superadmin pada aset yang lagi `Dipinjam`, ditemukan celah di mana status aset bisa diubah manual jadi `Tersedia` lewat form edit tanpa melewati alur pengembalian sehingga tanggal kembali (`tglKembali`) di riwayat peminjaman tidak tercatat. saya perbaiki dengan mengunci (`disabled`) dropdown status jika status awal aset adalah `Dipinjam` disertai pesan panduan menggunakan tombol *Kembalikan Aset*, serta menonaktifkan opsi `Dipinjam` pada edit manual.
+
+  - **Penambahan Kondisi Fisik `Rusak Berat` & Sinkronisasi Maintenance:** saya nambahin opsi **Rusak Berat** pada dropdown kondisi fisik di `FormAsetView.vue`, `DetailAsetView.vue`, dan `RiwayatPeminjamanView.vue`. kalau misalnya aset dikembalikan lewat modal pengembalian dengan kondisi `Rusak Berat` (atau disimpan dengan kondisi tersebut saat edit), `peminjamanStore.js` dan `FormAsetView.vue` otomatis mengubah status aset menjadi `Perbaikan` (Maintenance) agar tidak langsung dipinjamkan kembali.
+
+  - **Perbaikan Route & Tampilan Tabel (`DashboardView.vue` & `DetailAsetView.vue`):** memperbaiki tombol *Lihat Semua ->* di Dashboard biar mengarah ke `/riwayat` (sesuai `router/index.js`), serta menyesuaikan proporsi grid dan padding tabel **Riwayat Peminjaman Aset Ini** di `DetailAsetView.vue` agar badge status gak terpotong di kanan dan bebas *scrollbar* horizontal.
+
+  - **Optimasi Tampilan Mobile / HP (`AppLayout.vue`, `DashboardView.vue`, & `DsStatCard.vue`):** waktu cek tampilan di mode layar HP, sidebar sebelumnya memakan setengah layar bagian atas dan 4 kartu statistik Dashboard menumpuk besar ke bawah. saya perbaiki dengan mengubah sidebar di layar HP menjadi *slide-in drawer* yang dibuka lewat tombol garis tiga (`☰`) di topbar (serta otomatis menutup saat menu atau area luar diklik), dan mengatur 4 kartu statistik Dashboard menjadi grid `2x2` yang lebih ringkas supaya layar HP jauh lebih lega.
+
+  - **Verifikasi RBAC & 3 State Halaman:** mastiin akun Staff (seperti Alex Santoso) hanya dapat melihat detail dan riwayat tanpa akses tombol Edit, Pinjamkan, maupun Kembalikan Aset, serta memastikan validasi form kosong/duplikat kode aset dan tampilan *loading*, *empty*, dan *populated state* berjalan normal.
+
+  - **Perluasan Pencarian Tanggal & Alamat (`RiwayatPeminjamanView.vue` & `DataKaryawanView.vue`):** pas saya debugging lagi sebagai Admin dan Superadmin, saya nemu kolom pencarian di Riwayat Peminjaman belum bisa nyari berdasarkan tanggal pinjam/kembali, dan kolom pencarian di Data Karyawan belum bisa nyari berdasarkan tempat tinggal/alamat. saya tambahin kecocokan pencarian terhadap tanggal (baik format ISO maupun tampilan seperti `13 Nov 2026`) di `RiwayatPeminjamanView.vue` serta kecocokan pencarian terhadap field `alamat` di `DataKaryawanView.vue`.
+
+  - **Proteksi Role Superadmin, Penguncian Kode Primary Key & Validasi Tanggal Pinjam (`DataKaryawanView.vue`, `FormAsetView.vue`, `DetailAsetView.vue`, & `RiwayatPeminjamanView.vue`):** pas cek ulang celah logika bisnis, saya ngunci dropdown **Role** kalau Superadmin lagi ngedit akunnya sendiri biar gak sengaja nurunin aksesnya sendiri, sekaligus nyambungin pembaruan profil akun sendiri langsung ke `sessionStorage`. Selain itu saya juga ngunci input **Kode Aset** dan **Kode Karyawan** pas mode Edit supaya riwayat peminjaman lama gak putus, nambahin penjagaan supaya aset berstatus `Rusak Berat` gak bisa diubah jadi `Tersedia` sebelum diperbaiki, serta memvalidasi tanggal `Estimasi Kembali` supaya gak bisa dipilih lebih awal dari `Tanggal Pinjam`.
+
+- **Kesulitan:** saya menemukan celah alur bisnis dan responsif mobile yang baru terlihat ketika coba langsung dari UI seperti admin yang bisa mengedit paksa status aset yang sedang dipinjam, pengembalian barang dalam kondisi rusak berat, sampai tampilan sidebar dan kartu statistik yang terlalu penuh di layar HP (termasuk sempat bentrok dengan class CSS global sebelum dipisahkan menjadi `.dash-stats-grid`). Selain itu juga perlu menjaga biar tiap penyempurnaan logika tetap tersinkronisasi di `asetStore.js`, `peminjamanStore.js`, dan seluruh tampilan tanpa merusak struktur komponen `Ds*` yang sudah ada.
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-04
+
+<!-- ENTRY START -->
+
+### Task: M5.W3.T5
+- **Status:** ---
+- **Capaian:** sambil menunggu mentor untuk evaluasi, saya melakukan sedikit perbaikan tampilan dan perbaikan bug pada aplikasi, pengecekan ulang alur *end-to-end* SIMASET untuk persiapan sesi evaluasi bersama mentor (mulai dari login RBAC 3 role `superadmin`/`admin`/`staff`, kelola data karyawan, tambah & edit aset, sampai siklus peminjaman dan pengembalian).
+  - Menambahkan fitur autocomplete/saran lokasi penyimpanan yang sudah ada pada form Tambah & Edit Aset (`FormAsetView.vue`) agar input lokasi lebih cepat dan konsisten.
+  - Menampilkan informasi **Keperluan Pinjam** dan **Catatan Pengembalian** secara sejajar berdampingan di tabel **Detail Aset** (`DetailAsetView.vue`) dan **Riwayat Peminjaman** (`RiwayatPeminjamanView.vue`), sekaligus menampilkannya di modal konfirmasi pengembalian.
+  - Menambahkan pencatatan log otomatis berwarna merah di riwayat aset setiap kali barang masuk status **Maintenance** (baik lewat form tambah/edit aset maupun saat dikembalikan dalam kondisi Rusak Berat) dengan keterangan *"Barang rusak dan lagi diperbaiki"*, serta menutup log tersebut otomatis saat perbaikan selesai.
+  - [Tambahkan 1 kalimat hasil demo end-to-end & revisi dari Mas Ikhun setelah sesi selesai]
+- **Kesulitan:** mastiin seluruh detail kecil dan *edge case* (seperti tampilan catatan pengembalian yang awalnya belum muncul di tabel, penataan posisi kotak catatan agar sejajar rapi, sampai sinkronisasi riwayat status maintenance) berjalan mulus di tampilan desktop maupun responsif HP tanpa merusak alur data yang sudah ada di Pinia store.
+<!-- ENTRY END -->

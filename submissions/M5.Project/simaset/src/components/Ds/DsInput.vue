@@ -1,78 +1,77 @@
 <template>
-  <div class="ds-input-group">
-    <!-- Label muncul cuma kalau prop label diisi -->
-    <label v-if="label">{{ label }}</label>
-    
-    <!-- Input element -->
+  <div class="ds-field">
+    <label v-if="label" class="ds-label">{{ label }}</label>
     <input
       :type="type"
       :value="modelValue"
       :placeholder="placeholder"
+      :disabled="disabled"
+      :readonly="readonly"
+      :min="min"
+      :max="max"
+      :list="list"
+      autocomplete="off"
+      class="ds-input"
       @input="$emit('update:modelValue', $event.target.value)"
-      :class="{ 'ds-input--error': error }"/>
-    
-    <!-- Pesan error muncul cuma kalau prop error ada isinya -->
-    <small v-if="error" class="ds-input__error-msg">{{ error }}</small>
+    />
   </div>
 </template>
 
 <script setup>
 defineProps({
-  label: String,
-  error: String,
   modelValue: [String, Number],
-  type: { type: String, default: 'text' },
-  placeholder: { type: String, default: '' }
+  label: String,
+  type: {
+    type: String,
+    default: 'text'
+  },
+  placeholder: String,
+  disabled: Boolean,
+  readonly: Boolean,
+  min: String,
+  max: String,
+  list: String
 })
 
 defineEmits(['update:modelValue'])
 </script>
 
 <style scoped>
-.ds-input-group {
+.ds-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 16px;
-  text-align: left;
 }
 
-label {
-  color: var(--color-text, #212529);
+.ds-label {
+  font-size: 0.82rem;
   font-weight: 600;
-  font-size: 0.9rem;
+  color: #334155;
 }
 
-input {
-  /* Menggunakan Token Surface & Text agar dinamis di Light & Dark mode */
-  background-color: var(--color-surface, #ffffff);
-  color: var(--color-text, #212529);
-  border: 1px solid var(--color-border, #6c757d);
+.ds-input {
+  width: 100%;
   padding: 10px 14px;
-  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: #0f172a;
+  background-color: #ffffff;
+  box-sizing: border-box;
   outline: none;
-  font-size: 0.95rem;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Placeholder tetap kelihatan samar tapi terbaca */
-input::placeholder {
-  color: var(--color-grey-500, #888888);
-  opacity: 0.7;
+.ds-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-input:focus {
-  border-color: var(--color-navy-500, #007bff);
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
-}
-
-.ds-input--error {
-  border-color: var(--color-danger-500, #ff4757) !important;
-}
-
-.ds-input__error-msg {
-  color: var(--color-danger-500, #ff4757);
-  font-size: 12px;
-  font-weight: 500;
+.ds-input:disabled,
+.ds-input:readonly {
+  background-color: #f8fafc;
+  color: #64748b;
+  cursor: not-allowed;
 }
 </style>

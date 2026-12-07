@@ -1,28 +1,55 @@
 <template>
   <div class="app-layout">
-    <!-- Sidebar Kiri -->
-    <aside class="sidebar">
+    <!-- Backdrop Gelap Khusus Mode HP Saat Drawer Sidebar Terbuka -->
+    <div
+      v-if="sidebarTerbuka"
+      class="sidebar-backdrop"
+      @click="sidebarTerbuka = false"
+    ></div>
+
+    <!-- Sidebar Kiri (Sticky di Desktop, Slide-In Drawer di HP) -->
+    <aside :class="['sidebar', { 'sidebar--open': sidebarTerbuka }]">
       <div class="sidebar-brand">
         <div class="brand-logo">S</div>
         <div class="brand-text">
           <h2 class="brand-title">SIMASET</h2>
           <span class="brand-subtitle">Sistem Manajemen Informasi Aset</span>
         </div>
+        <!-- Tombol Tutup Sidebar Khusus Layar HP -->
+        <button
+          type="button"
+          class="sidebar-close-btn"
+          aria-label="Tutup menu"
+          @click="sidebarTerbuka = false"
+        >
+          ✕
+        </button>
       </div>
 
       <div class="menu-label">MENU UTAMA</div>
       <nav class="sidebar-nav">
-        <router-link to="/" class="nav-item" exact-active-class="active">
+        <router-link
+          to="/"
+          class="nav-item"
+          exact-active-class="active"
+          @click="sidebarTerbuka = false"
+        >
           Dashboard
         </router-link>
         <router-link
           to="/aset"
           class="nav-item"
           :class="{ active: route.path.startsWith('/aset') }"
+          @click="sidebarTerbuka = false"
         >
           Daftar Aset
         </router-link>
-        <router-link to="/riwayat" class="nav-item" active-class="active">
+        <router-link
+          to="/riwayat"
+          class="nav-item"
+          active-class="active"
+          @click="sidebarTerbuka = false"
+        >
           Riwayat Peminjaman
         </router-link>
         <!-- Menu Data Karyawan khusus untuk Superadmin (RBAC) -->
@@ -31,6 +58,7 @@
           to="/karyawan"
           class="nav-item"
           active-class="active"
+          @click="sidebarTerbuka = false"
         >
           Data Karyawan
         </router-link>
@@ -54,9 +82,21 @@
     <!-- Area Kanan: Topbar + Konten Halaman -->
     <div class="main-wrapper">
       <header class="topbar">
-        <div class="topbar-left">
-          <span class="breadcrumb">SIMASET / {{ breadcrumbHalaman }}</span>
-          <h1 class="page-title topbar-heading">{{ namaHalaman }}</h1>
+        <div class="topbar-left-group">
+          <!-- Tombol Garis Tiga (Hamburger) Khusus Layar HP -->
+          <button
+            type="button"
+            class="hamburger-btn"
+            aria-label="Buka menu navigasi"
+            @click="sidebarTerbuka = true"
+          >
+            ☰
+          </button>
+
+          <div class="topbar-left">
+            <span class="breadcrumb">SIMASET / {{ breadcrumbHalaman }}</span>
+            <h1 class="page-title topbar-heading">{{ namaHalaman }}</h1>
+          </div>
         </div>
 
         <div class="topbar-right">
@@ -82,16 +122,40 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DsButton from '../components/Ds/DsButton.vue'
 
-// Inisialisasi route aktif (untuk judul & breadcrumb halaman) dan router (untuk redirect logout)
+// Inisialisasi route aktif, router, dan state drawer sidebar HP
 const route = useRoute()
 const router = useRouter()
+const sidebarTerbuka = ref(false)
+const versiUser = ref(0)
+
+// Dengarkan event pembaruan profil dari DataKaryawanView agar Topbar & Sidebar langsung ter-update
+function segarkanDataUser() {
+  versiUser.value++
+}
+
+onMounted(() => {
+  window.addEventListener('simaset-user-updated', segarkanDataUser)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('simaset-user-updated', segarkanDataUser)
+})
+
+// Otomatis tutup drawer sidebar setiap kali rute halaman berpindah
+watch(
+  () => route.path,
+  () => {
+    sidebarTerbuka.value = false
+  }
+)
 
 // Ambil data akun yang sedang login dari sessionStorage secara reaktif
 const userLogin = computed(() => {
+  void versiUser.value
   const data = sessionStorage.getItem('simaset_user')
   return data
     ? JSON.parse(data)
@@ -138,6 +202,7 @@ const breadcrumbHalaman = computed(() => {
 
 // Hapus sesi user dari sessionStorage dan arahkan kembali ke halaman login
 function handleLogout() {
+  sidebarTerbuka.value = false
   sessionStorage.removeItem('simaset_user')
   router.push('/login')
 }
@@ -150,6 +215,10 @@ function handleLogout() {
   background-color: #f8fafc;
   color: #0f172a;
   text-align: left;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 /* Sidebar */
@@ -166,6 +235,7 @@ function handleLogout() {
   flex-shrink: 0;
   box-sizing: border-box;
   overflow-y: auto;
+  z-index: 50;
 }
 
 .sidebar-brand {
@@ -193,6 +263,7 @@ function handleLogout() {
 .brand-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
 }
 
 .brand-title {
@@ -206,6 +277,21 @@ function handleLogout() {
 .brand-subtitle {
   font-size: 0.72rem;
   color: #94a3b8;
+}
+
+.sidebar-close-btn {
+  display: none;
+  background: none;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .menu-label {
@@ -313,11 +399,42 @@ function handleLogout() {
   justify-content: space-between;
   gap: 12px;
   box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.topbar-left-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hamburger-btn {
+  display: none;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hamburger-btn:hover {
+  background-color: #e2e8f0;
 }
 
 .topbar-left {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .breadcrumb {
@@ -362,36 +479,50 @@ function handleLogout() {
   color: #0f172a;
 }
 
-/* Responsif untuk layar HP (~375px - 768px) */
+/* Responsif untuk layar HP (~375px - 768px): Sidebar Drawer + Tombol Garis Tiga */
 @media (max-width: 768px) {
-  .app-layout {
-    flex-direction: column;
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.45);
+    z-index: 40;
   }
 
   .sidebar {
-    width: 100%;
-    height: auto;
-    position: static;
-    padding: 14px 16px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 260px;
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
   }
 
-  .sidebar-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
+  .sidebar.sidebar--open {
+    transform: translateX(0);
   }
 
-  .sidebar-footer {
-    margin-top: 12px;
-    padding-top: 12px;
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .hamburger-btn {
+    display: inline-flex;
   }
 
   .topbar {
-    padding: 12px 16px;
-    flex-wrap: wrap;
+    padding: 10px 16px;
   }
 
   .topbar-heading {
     font-size: 1rem;
+  }
+
+  .profile-info {
+    display: none;
   }
 
   .content {

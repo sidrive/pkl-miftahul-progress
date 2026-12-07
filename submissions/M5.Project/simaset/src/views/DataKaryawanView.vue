@@ -10,7 +10,7 @@
 
     <div class="filter-bar">
       <div class="filter-search">
-        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email karyawan . . ." />
+        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat . . ." />
       </div>
       <div class="filter-select">
         <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
@@ -52,7 +52,7 @@
             <thead>
               <tr>
                 <th>KODE</th>
-                <th>NAMA, AKUN & ALAMAT</th>
+                <th>NAMA, AKUN &amp; ALAMAT</th>
                 <th>DIVISI</th>
                 <th>ROLE</th>
                 <th>AKSI</th>
@@ -103,21 +103,45 @@
       <form class="form-stack" @submit.prevent="simpanKaryawan">
         <!-- Pesan Error & Sukses di dalam Modal -->
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
-        <div v-if="suksesModal" class="status-pill status-pill--green" style="margin-bottom:14px; border-radius:8px; padding:10px 12px;">
+        <div
+          v-if="suksesModal"
+          class="status-pill status-pill--green"
+          style="margin-bottom:14px; border-radius:8px; padding:10px 12px;"
+        >
           {{ suksesModal }}
         </div>
 
         <DsInput v-model="form.nama" label="Nama Lengkap" placeholder="Contoh: Rudi Seganata" />
 
         <div class="form-row-2">
-          <DsInput v-model="form.kode" label="Kode Karyawan" placeholder="KRY-07" />
-          <DsInput v-model="form.email" label="Email Akun Login" type="email" placeholder="rudi@simaset.id" />
+          <DsInput
+            v-model="form.kode"
+            label="Kode Karyawan"
+            placeholder="KRY-07"
+            :disabled="modeEdit"
+          />
+          <DsInput
+            v-model="form.email"
+            label="Email Akun Login"
+            type="email"
+            placeholder="rudi@simaset.id"
+          />
         </div>
 
         <div class="form-row-2">
           <DsSelect v-model="pilihanDivisiModal" label="Divisi" :options="opsiDivisiModal" />
-          <DsSelect v-model="form.role" label="Hak Akses (Role)" :options="opsiRole" />
+          <DsSelect
+            v-model="form.role"
+            label="Hak Akses (Role)"
+            :options="opsiRole"
+            :disabled="sedangEditAkunSendiri"
+          />
         </div>
+
+        <p v-if="sedangEditAkunSendiri" class="role-lock-hint">
+          Hak akses (Role) akun yang sedang dipakai login tidak dapat diubah sendiri untuk mencegah
+          kehilangan akses Superadmin.
+        </p>
 
         <DsInput
           v-if="pilihanDivisiModal === '__BARU__'"
@@ -166,6 +190,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useKaryawan } from '../composables/useKaryawan'
+import { usePeminjamanStore } from '../stores/peminjamanStore'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
@@ -173,7 +198,7 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Ambil state dan fungsi CRUD karyawan dari composable terpusat
+// 1. Ambil state dan fungsi CRUD karyawan + store peminjaman
 const {
   daftarKaryawan,
   daftarDivisiUnik,
@@ -183,6 +208,7 @@ const {
   ubahKaryawan,
   hapusKaryawanByKode
 } = useKaryawan()
+const peminjamanStore = usePeminjamanStore()
 
 // 2. State untuk loading, pencarian, filter divisi, dan paginasi tabel
 const isLoading = ref(true)
@@ -197,13 +223,21 @@ const itemPerHalaman = 5
 const modalTerbuka = ref(false)
 const modeEdit = ref(false)
 const kodeAsliEdit = ref('')
+const roleAsliEdit = ref('Staff')
 const pilihanDivisiModal = ref('Divisi IT')
 const divisiBaru = ref('')
 const passwordBaru = ref('')
 const errorModal = ref('')
 const suksesModal = ref('')
 
-// 4. State objek form yang dipakai ulang antara mode Tambah dan Edit (default password minimal 6 karakter)
+// Deteksi apakah Superadmin sedang mengedit akun miliknya sendiri
+const sedangEditAkunSendiri = computed(() => {
+  if (!modeEdit.value) return false
+  const userAktif = JSON.parse(sessionStorage.getItem('simaset_user') || 'null')
+  return Boolean(userAktif && userAktif.kode === kodeAsliEdit.value)
+})
+
+// 4. State objek form yang dipakai ulang antara mode Tambah dan Edit
 const form = reactive({
   kode: '',
   nama: '',
@@ -221,15 +255,17 @@ const opsiRole = [
   { value: 'Superadmin', label: 'Superadmin (Akses Penuh)' }
 ]
 
-// 6. Fungsi menyaring data berdasarkan nama, kode, email, dan dropdown divisi
+// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, dan dropdown divisi
 function jalankanFilter() {
-  const query = kataKunci.value.toLowerCase()
+  const query = kataKunci.value.trim().toLowerCase()
   karyawanTersaring.value = daftarKaryawan.value.filter((item) => {
     const emailItem = (item.email || `${item.kode.toLowerCase()}@simaset.id`).toLowerCase()
+    const alamatItem = (item.alamat || '').toLowerCase()
     const cocokCari =
       item.nama.toLowerCase().includes(query) ||
       item.kode.toLowerCase().includes(query) ||
-      emailItem.includes(query)
+      emailItem.includes(query) ||
+      alamatItem.includes(query)
     const cocokDivisi = filterDivisi.value === 'Semua' || item.divisi === filterDivisi.value
     return cocokCari && cocokDivisi
   })
@@ -246,6 +282,7 @@ function resetFilter() {
 onMounted(() => {
   setTimeout(() => {
     muatKaryawan()
+    peminjamanStore.muatPeminjaman()
     jalankanFilter()
     isLoading.value = false
   }, 500)
@@ -290,6 +327,7 @@ function warnaRole(role) {
 function bukaModalTambah() {
   modeEdit.value = false
   kodeAsliEdit.value = ''
+  roleAsliEdit.value = 'Staff'
   errorModal.value = ''
   suksesModal.value = ''
   const kodeBaru = buatKodeOtomatis()
@@ -311,6 +349,7 @@ function bukaModalTambah() {
 function bukaModalEdit(item) {
   modeEdit.value = true
   kodeAsliEdit.value = item.kode
+  roleAsliEdit.value = item.role
   errorModal.value = ''
   suksesModal.value = ''
   Object.assign(form, {
@@ -353,9 +392,19 @@ function simpanKaryawan() {
     return
   }
 
+  // Jaga agar kode & role akun sendiri tidak berubah saat mode Edit
+  if (modeEdit.value) {
+    form.kode = kodeAsliEdit.value
+    if (sedangEditAkunSendiri.value) {
+      form.role = roleAsliEdit.value
+    }
+  } else {
+    form.kode = form.kode.trim().toUpperCase()
+  }
+
   // Cegah duplikat kode karyawan
   const kodeDuplikat = daftarKaryawan.value.some(
-    (k) => k.kode.toLowerCase() === form.kode.trim().toLowerCase() && k.kode !== kodeAsliEdit.value
+    (k) => k.kode.toLowerCase() === form.kode.toLowerCase() && k.kode !== kodeAsliEdit.value
   )
   if (kodeDuplikat) {
     errorModal.value = `Kode karyawan "${form.kode}" sudah digunakan. Gunakan kode lain.`
@@ -372,6 +421,8 @@ function simpanKaryawan() {
     return
   }
 
+  form.nama = form.nama.trim()
+  form.alamat = form.alamat.trim()
   form.divisi = divisiFinal
 
   if (modeEdit.value) {
@@ -383,6 +434,21 @@ function simpanKaryawan() {
       form.password = passwordBaru.value.trim()
     }
     ubahKaryawan(kodeAsliEdit.value, form)
+
+    // Sinkronkan sessionStorage & beritahu AppLayout jika akun sendiri diperbarui
+    if (sedangEditAkunSendiri.value) {
+      sessionStorage.setItem(
+        'simaset_user',
+        JSON.stringify({
+          kode: form.kode,
+          email: form.email.trim().toLowerCase(),
+          nama: form.nama,
+          role: form.role.toLowerCase(),
+          jabatan: `${form.role} - ${form.divisi}`
+        })
+      )
+      window.dispatchEvent(new Event('simaset-user-updated'))
+    }
   } else {
     tambahKaryawan(form)
   }
@@ -399,13 +465,23 @@ function resetPasswordKaryawan() {
   suksesModal.value = `Password ${form.nama} siap direset ke "123456". Klik "Simpan Data" untuk menerapkan.`
 }
 
-// 17. Hapus karyawan dengan proteksi agar akun yang sedang login tidak bisa dihapus
+// 17. Hapus karyawan dengan proteksi akun login & peminjaman aktif
 function hapusKaryawan() {
   const userAktif = JSON.parse(sessionStorage.getItem('simaset_user') || 'null')
   if (userAktif && userAktif.kode === kodeAsliEdit.value) {
     errorModal.value = 'Akun yang sedang dipakai login tidak dapat dihapus!'
     return
   }
+
+  peminjamanStore.muatPeminjaman()
+  const masihMeminjam = peminjamanStore.daftarPeminjaman.some(
+    (p) => p.kodePeminjam === kodeAsliEdit.value && p.status === 'Dipinjamkan'
+  )
+  if (masihMeminjam) {
+    errorModal.value = `Karyawan ${form.nama} tidak dapat dihapus karena masih memiliki aset yang sedang dipinjam.`
+    return
+  }
+
   if (!confirm(`Yakin ingin menghapus karyawan ${form.nama} (${form.kode})?`)) return
   hapusKaryawanByKode(kodeAsliEdit.value)
   jalankanFilter()
@@ -417,4 +493,14 @@ function hapusKaryawan() {
 .cell-user { display: flex; align-items: center; gap: 12px; }
 .cell-avatar { width: 36px; height: 36px; border-radius: 8px; background-color: #eff6ff; color: #2563eb; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .security-box { padding: 12px 14px; margin-bottom: 16px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+.role-lock-hint {
+  margin: -4px 0 4px 0;
+  font-size: 0.78rem;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  line-height: 1.45;
+}
 </style>
