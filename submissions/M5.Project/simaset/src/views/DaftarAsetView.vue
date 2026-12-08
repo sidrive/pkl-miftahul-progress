@@ -21,8 +21,18 @@
       <div class="filter-search">
         <DsInput v-model="kataKunci" placeholder="Cari nama aset . . ." />
       </div>
-      <div class="filter-select">
-        <DsSelect v-model="filterStatus" :options="opsiFilterStatus" />
+      <div class="filter-select-row">
+        <div class="filter-select">
+          <DsSelect v-model="filterStatus" :options="opsiFilterStatus" />
+        </div>
+        <button
+          v-if="adaFilterAktif"
+          type="button"
+          class="btn-reset-hp"
+          @click="resetFilter"
+        >
+          Reset
+        </button>
       </div>
     </div>
 
@@ -151,6 +161,10 @@ const asetTersaring = ref([])
 const halamanAktif = ref(1)
 const itemPerHalaman = 5
 
+const adaFilterAktif = computed(
+  () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
+)
+
 // 4. Pilihan dropdown status sesuai status aset di store
 const opsiFilterStatus = [
   { value: 'Semua', label: 'Status: Semua' },
@@ -243,5 +257,37 @@ function labelStatus(status) {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+.filter-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-reset-hp {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .btn-reset-hp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .btn-reset-hp:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+  }
 }
 </style>

@@ -3304,3 +3304,26 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
    - perbaikan pada form tambah aset, dimana sebelum nya bisa menamnahkan aset tapi `nomor seri` aset nya kosong, sekarang udah di fix kan juga kalau mau menambahkan aset form tidak ada yang boleh kosong dan harus berisi semua.
 - **Kesulitan:** ---
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-08
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T1
+- **Status:** done
+- **Capaian:** udah saya kerjaka di tanggal 7 desember 2026, polish dan debugging aplikasi `simaset`n dan bug fix yang saya temukan di aplikasi simaset
+- **Kesulitan:** ada beberapa logic yang harus di ubah tanpa menggagung logic yang lain. cuma udah saya fix juga dan bisa liat log nya di tanggal 7 des 2026.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T1.1
+- **Status:** done
+- **Capaian:** nah untuk ini saya akan ambil contohnya yang saya temukan itu kondisi barang dan status ketersediaan nya (masih banyak yang lain sebenarnya cuma saya pilih ini aja). kenapa saya pilih ini? nah jadi waktu saya ngetes brutal aplikasi nya (tes asal dan acak) saya coba untuk edit barang atau daftar aset yang ada, nah awalnya saya gak sadar / ngeh soal `kondisi fisik` dan `status ketersediaan` nya ini. lalu siap itu saya coba lah liat `Riwayat Peminjaman Aset Ini` dan saya pikir kaya gini "kalau barang nya rusak berat tapi status nya `tersedia` kan ga masuk akal, nah kondisi barang nya `baik` / `sangat baik` tapi status ketersediaan nya `maintenance` kan ga nyambung (kecuali barang itu emang lagi perbaikan rutin tiap beberapa waktu), nah jadi saya buat aja dimana dia kalau kondisi nya rusak berat wajib maintenance/perbaikan, kalau rusak ringan itu (kalau misal kondisi kaya baret tipis tipis) masih bisa tersedia lah atau di pinjamkan, nah kalau dia baik / sangat baik ya berarti kan sangat layak untuk di pakai." kebiasaan nyari celah sendiri ini sejalan sama "Do More, Untuk Hasil Better" di `docs/PANDUAN_BELAJAR_DAN_AI.md`, dan di kerja nyata penting banget biar kita ga cuma nunggu arahan atau puas asal jalan aja, tapi bener bener ngecek konsistensi alur dan UX sebelum masalahnya dipakai atau ketahuan belakangan.
+- **Kesulitan:** menjaga aturan kondisi fisik dan status ketersediaan tetap nyambung di form edit tanpa bentrok sama alur lain yang sudah ada di `SIMASET`.
+<!-- ENTRY END -->
+
+Memasang `vitest` sebagai devDependency di folder project SIMASET (`npm install -D vitest`), menambahkan script `"test": "vitest run"` dan `"test:watch": "vitest"` di `package.json`, lalu membuat file tes percobaan `src/stores/__tests__/contoh.test.js` (`1 + 1 = 2`). Saat dijalankan lewat `npm run test`, Vitest v5.1.2 berhasil mengeksekusi `src/stores/__tests__/contoh.test.js` dan hasilnya 1 test file passed serta 1 test passed.
+- **Kesulitan:** Sempat memastikan penempatan folder `__tests__` dan penulisan script di `package.json` supaya format JSON tetap valid dan mudah dijalankan sekali pakai lewat `npm run test`.

@@ -12,8 +12,18 @@
       <div class="filter-search">
         <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat / role . . ." />
       </div>
-      <div class="filter-select">
-        <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
+      <div class="filter-select-row">
+        <div class="filter-select">
+          <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
+        </div>
+        <button
+          v-if="isSuperadmin && adaFilterAktif"
+          type="button"
+          class="btn-reset-hp"
+          @click="resetFilter"
+        >
+          Reset
+        </button>
       </div>
     </div>
 
@@ -219,6 +229,16 @@ const karyawanTersaring = ref([])
 const halamanAktif = ref(1)
 const itemPerHalaman = 5
 
+const isSuperadmin = computed(() => {
+  const raw = sessionStorage.getItem('simaset_user')
+  const user = raw ? JSON.parse(raw) : null
+  return Boolean(user && String(user.role || '').toLowerCase() === 'superadmin')
+})
+
+const adaFilterAktif = computed(
+  () => Boolean(kataKunci.value.trim()) || filterDivisi.value !== 'Semua'
+)
+
 // 3. State untuk kontrol modal (mode tambah/edit, pesan error/sukses, dan input khusus)
 const modalTerbuka = ref(false)
 const modeEdit = ref(false)
@@ -274,7 +294,7 @@ function jalankanFilter() {
   halamanAktif.value = 1
 }
 
-// 7. Fungsi reset filter untuk tombol di Empty State
+// 7. Fungsi reset filter untuk tombol di Empty State & tombol reset khusus HP
 function resetFilter() {
   kataKunci.value = ''
   filterDivisi.value = 'Semua'
@@ -514,5 +534,37 @@ function hapusKaryawan() {
   border-radius: 8px;
   padding: 8px 12px;
   line-height: 1.45;
+}
+
+.filter-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-reset-hp {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .btn-reset-hp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .btn-reset-hp:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+  }
 }
 </style>
