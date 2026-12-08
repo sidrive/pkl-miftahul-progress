@@ -1505,7 +1505,48 @@
       {
         "number": 4,
         "title": null,
-        "tasks": []
+        "tasks": [
+          {
+            "id": "M5.W4.T1",
+            "text": "**Revisi hasil evaluasi `M5.W3.T5` & polish lanjutan** (sudah dikerjakan Senin 7 Desember, formalisasi ID): search berdasarkan role di halaman superadmin, sinkronisasi nama/divisi karyawan di riwayat peminjaman & detail aset saat data karyawan diedit, sinkronisasi nama aset di riwayat saat aset diedit (`sinkronkanAset()` di `peminjamanStore.js`), urutan daftar aset (terbaru di awal), validasi kode aset duplikat real-time, warna catatan pengembalian sesuai tingkat kerusakan, konsistensi otomatis status↔kondisi fisik aset, kalender mini estimasi tanggal kembali, dan validasi nomor seri wajib diisi",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T1.1",
+            "text": "**[Wajib Refleksi]** Dari semua perbaikan `T1` di atas, pilih 1 yang kamu temukan SENDIRI (bukan diminta eksplisit saat evaluasi) — ceritakan apa yang mendorongmu mencari masalah itu sendiri alih-alih menunggu ditemukan mentor, dan kenapa kebiasaan ini penting di kerja nyata (kaitkan ke \"Do More, Untuk Hasil Better\" di `docs/PANDUAN_BELAJAR_DAN_AI.md`)",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T2.1",
+            "text": "Pasang Vitest di project SIMASET (`npm install -D vitest`, script `test`/`test:watch`), buktikan jalan dengan 1 test contoh sederhana",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T2.2",
+            "text": "Tulis minimal 4 unit test untuk `asetStore.js`: `buatIdOtomatis()`, `tambahAset()` (termasuk cek tersimpan ke `localStorage`), `hapusAset()`, dan computed `jumlahTersedia`/`jumlahDipinjam`/`jumlahPerbaikan`",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T2.3",
+            "text": "**[Wajib Refleksi — PENTING]** Sengaja rusak 1 kode yang sudah ditest (contoh: hapus `simpanKeStorage()` di `tambahAset()`, persis skenario kuis `M5.W3`) — buktikan test-mu BENAR-BENAR gagal mendeteksinya, lalu kembalikan kode ke semula. Jelaskan kenapa langkah \"sengaja merusak dulu\" ini penting (test yang \"selalu hijau\" belum tentu kodenya benar)",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T2.4",
+            "text": "Tulis minimal 1 unit test LINTAS STORE untuk `peminjamanStore.js` (pilih fungsi paling berisiko, misal `catatPeminjaman`/`kembalikanAset` — buktikan fungsi itu benar-benar mengubah status aset terkait di `asetStore`)",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T3",
+            "text": "Lanjutan polish/bug-fixing bebas (kalau masih ada sisa waktu): pilih sendiri 1 bagian SIMASET yang menurutmu masih bisa dipoles/diuji lebih jauh sebelum masuk Bulan 6. Log jelas APA yang kamu uji dan APA yang diperbaiki (bukan cuma \"sudah dicek semua aman\") — **TIDAK WAJIB kalau waktu habis di unit testing**, unit testing lebih diprioritaskan karena topik baru",
+            "done": false
+          },
+          {
+            "id": "M5.W4.T4",
+            "text": "**Evaluasi Minggu ini & Penutup Bulan 5 (satu-satunya sesi bareng mentor minggu ini):** demo hasil `T1`/`T2`/`T3`, termasuk jalankan `npm run test` langsung di depan mentor, **mentor terapkan standar kualitas penuh**, **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif wajib Penutup Bulan 5**: \"dari requirement awal (`M5.W1`) sampai SIMASET hari ini, bagian mana yang paling kamu banggakan, dan bagian mana yang masih terasa kurang matang?\" + isi refleksi capaian/kesulitan di modul",
+            "done": false
+          }
+        ]
       }
     ]
   },
