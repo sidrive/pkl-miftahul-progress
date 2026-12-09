@@ -1534,12 +1534,12 @@
           {
             "id": "M5.W4.T2.4",
             "text": "Tulis minimal 1 unit test LINTAS STORE untuk `peminjamanStore.js` (pilih fungsi paling berisiko, misal `catatPeminjaman`/`kembalikanAset` — buktikan fungsi itu benar-benar mengubah status aset terkait di `asetStore`)",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W4.T3",
             "text": "Lanjutan polish/bug-fixing bebas (kalau masih ada sisa waktu): pilih sendiri 1 bagian SIMASET yang menurutmu masih bisa dipoles/diuji lebih jauh sebelum masuk Bulan 6. Log jelas APA yang kamu uji dan APA yang diperbaiki (bukan cuma \"sudah dicek semua aman\") — **TIDAK WAJIB kalau waktu habis di unit testing**, unit testing lebih diprioritaskan karena topik baru",
-            "done": false
+            "done": true
           },
           {
             "id": "M5.W4.T4",

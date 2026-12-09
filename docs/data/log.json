@@ -1,5 +1,40 @@
 [
   {
+    "date": "2026-12-09",
+    "task": "M5.W4.T3",
+    "status": "done",
+    "capaian": "saya melanjutkan mencari bug dan memoles aplikasi `simaset` ini sebelum masuk Bulan 6, lalu nemu beberapa hal yang langsung diperbaiki:",
+    "kesulitan": "---"
+  },
+  {
+    "date": "2026-12-09",
+    "task": "M5.W4.T2.4",
+    "status": "---",
+    "capaian": "saya udah buat file unit test untuk pengerjaan T2.4 ini di `src/stores/__tests__/peminjamanStore.test.js` tanpa ngubah kode asli `peminjamanStore.js` sama sekali. saya milih nguji fungsi `catatPeminjaman()` dan `kembalikanAset()` karna dua fungsi ini paling krusial dan berisiko kalau ada bug, soalnya selain nyatat transaksi peminjaman/pengembalian di `peminjamanStore`, dia juga harus sinkron ngubah status aset terkait di `asetStore` (pas `AST-001` dipinjam statusnya di `asetStore` ikut berubah dari `Tersedia` jadi `Dipinjam`, dan pas `PJM-003` / `AST-002` dikembalikan statusnya di `asetStore` otomatis balik jadi `Tersedia`). jadi pas dijalanin pakai `npm run test`, hasilnya semua lulus (`3 test files passed`, total `7 tests passed`).",
+    "kesulitan": "---"
+  },
+  {
+    "date": "2026-12-08",
+    "task": "M5.W4.T2.3",
+    "status": "done",
+    "capaian": "nah jadi saya nguji test `tambahAset()` di `asetStore.test.js` dengan cara sengaja ngerusak kode aslinya di `asetStore.js` (baris `simpanKeStorage()` di dalam `tambahAset()` saya jadikan komentar `//` sementara). waktu saya jalanin `npm run test`, hasilnya test `tambahAset()` langsung gagal/merah (`1 failed`) karna `localStorage.getItem('simaset_aset')` ga nyimpan `AST-007` (cuma ada data awal `AST-001` sampai `AST-006`). habis itu komentarnya saya hapus/balikin kaya seperti semula dan saya jalankan `npm run test` lagi, hasilnya kembali hijau (`2 passed`, total `5 passed`). kalau menurut saya langkah sengaja ngerusak kode dulu ini penting buat ngebuktiin kalau test yang kita tulis beneran tajam dan peka nangkap bug soalnya kalau test selalu hijau padahal kodenya udah rusak, berarti test itu cuma pajangan dan bikin kita kegeeran ngerasa kode udah aman padahal datanya bisa hilang atau salah pas dipakai user.",
+    "kesulitan": "---"
+  },
+  {
+    "date": "2026-12-08",
+    "task": "M5.W4.T2.2",
+    "status": "done",
+    "capaian": "saya udah buat file unit test `src/stores/__tests__/asetStore.test.js` dan nulis 4 test case buat nguji logic di `asetStore.js`:",
+    "kesulitan": "waktu pertama kali jalanin sempat error `ReferenceError: localStorage is not defined` karna di lingkungan tes Node.js belum ada `localStorage` bawaan browser, tapi udah aman setelah dibikinin storage tiruan sementara (`buatStorageTiruan()`) di `beforeEach`."
+  },
+  {
+    "date": "2026-12-08",
+    "task": "M5.W4.T2.1",
+    "status": "done",
+    "capaian": "sayay udah pasang `vitest` sebagai devDependency di folder project SIMASET (`npm install -D vitest`), dan menambahkan script `\"test\": \"vitest run\"` dan `\"test:watch\": \"vitest\"` di `package.json`, lalu buat file tes percobaan `src/stores/__tests__/contoh.test.js` (`1 + 1 = 2`). Saat dijalankan lewat `npm run test`, Vitest v5.1.2 berhasil mengeksekusi `src/stores/__tests__/contoh.test.js` dan hasilnya 1 test file passed serta 1 test passed.",
+    "kesulitan": "memastikan penempatan folder `__tests__` dan penulisan script di `package.json` supaya format JSON tetap valid dan mudah dijalankan sekali pakai lewat `npm run test`."
+  },
+  {
     "date": "2026-12-08",
     "task": "M5.W4.T1.1",
     "status": "done",
