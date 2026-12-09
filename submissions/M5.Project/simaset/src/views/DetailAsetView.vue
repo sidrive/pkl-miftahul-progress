@@ -2,7 +2,7 @@
   <div class="page-section">
     <!-- Tombol Kembali ke Daftar Aset -->
     <div>
-      <button type="button" class="back-link" @click="router.push('/aset')">
+      <button type="button" class="back-link" @click="kembaliKeDaftarAset">
         &larr; Kembali ke Daftar Aset
       </button>
     </div>
@@ -15,7 +15,7 @@
       <p style="margin-bottom:16px;">
         Aset dengan kode "{{ route.params.id }}" tidak tersedia atau sudah dihapus.
       </p>
-      <DsButton variant="primary" size="medium" @click="router.push('/aset')">
+      <DsButton variant="primary" size="medium" @click="kembaliKeDaftarAset">
         Kembali ke Daftar Aset
       </DsButton>
     </DsCard>
@@ -44,7 +44,7 @@
             v-if="bisaKelolaAset"
             variant="secondary"
             size="medium"
-            @click="router.push(`/aset/${aset.id}/edit`)"
+            @click="router.push({ path: `/aset/${aset.id}/edit`, query: route.query })"
           >
             Edit Aset
           </DsButton>
@@ -231,24 +231,67 @@
           readonly
         />
 
-        <div class="form-row-2">
-          <div>
-            <DsInput
-              v-model="formPinjam.namaPeminjam"
-              label="Nama Peminjam"
-              list="list-karyawan-detail"
-              placeholder="Ketik nama / pilih karyawan . . ."
-            />
-            <datalist id="list-karyawan-detail">
-              <option
-                v-for="k in daftarKaryawan"
-                :key="k.kode"
-                :value="`${k.nama} (${k.kode})`"
+        <div class="form-row-2 peminjam-row">
+          <!-- Custom Combobox Nama Peminjam (rapi di desktop & mobile, tidak meluber) -->
+          <div class="combo-wrap">
+            <div class="combo-input-box">
+              <DsInput
+                v-model="formPinjam.namaPeminjam"
+                label="Nama Peminjam"
+                placeholder="Ketik nama / pilih karyawan . . ."
+                @focus="bukaDropdownKaryawan"
+                @input="dropdownKaryawanTerbuka = true"
+                @blur="tutupDropdownKaryawanTunda"
+              />
+              <button
+                type="button"
+                class="combo-toggle-btn"
+                aria-label="Tampilkan daftar karyawan"
+                @mousedown.prevent="toggleDropdownKaryawan"
               >
-                {{ k.divisi }}
-              </option>
-            </datalist>
+                <svg
+                  :class="['combo-chevron', { 'combo-chevron--open': dropdownKaryawanTerbuka }]"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path
+                    d="M5 7.5L10 12.5L15 7.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div v-if="dropdownKaryawanTerbuka" class="combo-dropdown-menu">
+                <div v-if="karyawanSaranTersaring.length > 0" class="combo-dropdown-list">
+                  <button
+                    v-for="k in karyawanSaranTersaring"
+                    :key="k.kode"
+                    type="button"
+                    :class="[
+                      'combo-dropdown-item',
+                      { 'combo-dropdown-item--active': formPinjam.kodeKaryawan === k.kode }
+                    ]"
+                    @mousedown.prevent="pilihKaryawan(k)"
+                  >
+                    <div class="combo-item-main">
+                      <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
+                      <span class="combo-item-sub">{{ k.divisi }}</span>
+                    </div>
+                    <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                  </button>
+                </div>
+                <div v-else class="combo-dropdown-empty">
+                  Simpan nama peminjam manual: <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                </div>
+              </div>
+            </div>
           </div>
+
           <DsInput
             v-model="formPinjam.divisi"
             label="Divisi / Departemen"
@@ -394,11 +437,30 @@ const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const { formatTanggal, warnaStatus, labelStatus } = useFormat()
 
+function kembaliKeDaftarAset() {
+  const query = {}
+  if (typeof route.query.page === 'string' && route.query.page) {
+    query.page = route.query.page
+  }
+  if (typeof route.query.q === 'string' && route.query.q) {
+    query.q = route.query.q
+  }
+  if (typeof route.query.status === 'string' && route.query.status) {
+    query.status = route.query.status
+  }
+
+  router.push({
+    path: '/aset',
+    query
+  })
+}
+
 const pesanSukses = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const kalenderTerbuka = ref(false)
+const dropdownKaryawanTerbuka = ref(false)
 
 const patokanBulan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 
@@ -538,6 +600,43 @@ const formKembali = reactive({
   catatan: ''
 })
 
+const karyawanSaranTersaring = computed(() => {
+  const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
+  if (!kata) return daftarKaryawan.value
+  const persisSama = daftarKaryawan.value.some(
+    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kata || k.nama.toLowerCase() === kata
+  )
+  if (persisSama) return daftarKaryawan.value
+  return daftarKaryawan.value.filter(
+    (k) =>
+      `${k.nama} (${k.kode})`.toLowerCase().includes(kata) ||
+      k.nama.toLowerCase().includes(kata) ||
+      k.kode.toLowerCase().includes(kata) ||
+      String(k.divisi || '').toLowerCase().includes(kata)
+  )
+})
+
+function bukaDropdownKaryawan() {
+  dropdownKaryawanTerbuka.value = true
+}
+
+function toggleDropdownKaryawan() {
+  dropdownKaryawanTerbuka.value = !dropdownKaryawanTerbuka.value
+}
+
+function tutupDropdownKaryawanTunda() {
+  setTimeout(() => {
+    dropdownKaryawanTerbuka.value = false
+  }, 150)
+}
+
+function pilihKaryawan(karyawanItem) {
+  formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
+  formPinjam.kodeKaryawan = karyawanItem.kode
+  formPinjam.divisi = karyawanItem.divisi
+  dropdownKaryawanTerbuka.value = false
+}
+
 // Cocokkan input nama peminjam ke daftarKaryawan (jika cocok otomatis isi kode & divisi)
 function cariKaryawanDariInput(teksInput) {
   const bersih = teksInput.trim().toLowerCase()
@@ -571,6 +670,7 @@ function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
   kalenderTerbuka.value = false
+  dropdownKaryawanTerbuka.value = false
   const hariIni = new Date().toISOString().slice(0, 10)
   Object.assign(formPinjam, {
     namaPeminjam: '',
@@ -620,6 +720,7 @@ function simpanPeminjaman() {
   }
 
   kalenderTerbuka.value = false
+  dropdownKaryawanTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Berhasil mencatat peminjaman ${aset.value.nama} kepada ${namaFinal}.`
 }
@@ -835,6 +936,141 @@ function simpanPengembalian() {
   color: #ea580c;
 }
 
+/* Custom Combobox Nama Peminjam */
+.combo-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.combo-input-box {
+  position: relative !important;
+  width: 100%;
+}
+
+.combo-input-box :deep(input) {
+  padding-right: 34px !important;
+}
+
+.combo-toggle-btn {
+  position: absolute !important;
+  right: 8px;
+  bottom: 7px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.combo-toggle-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.combo-chevron {
+  transition: transform 0.15s ease;
+}
+
+.combo-chevron--open {
+  transform: rotate(180deg);
+}
+
+.combo-dropdown-menu {
+  position: absolute !important;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background-color: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+
+.combo-dropdown-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.combo-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.combo-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.combo-item-title {
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combo-item-sub {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combo-dropdown-item:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.combo-dropdown-item:hover .combo-item-sub,
+.combo-dropdown-item:hover .combo-check {
+  color: #e0e7ff;
+}
+
+.combo-dropdown-item--active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.combo-check {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.combo-dropdown-empty {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #475569;
+}
+
 .estimasi-kembali-wrap {
   display: flex;
   flex-direction: column;
@@ -1012,9 +1248,26 @@ function simpanPengembalian() {
     min-width: 280px;
   }
 
+  .peminjam-row,
   .tanggal-pinjam-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+
+  .combo-dropdown-list {
+    max-height: 150px;
+  }
+
+  .combo-dropdown-item {
+    padding: 7px 9px;
+  }
+
+  .combo-item-title {
+    font-size: 0.8rem;
+  }
+
+  .combo-item-sub {
+    font-size: 0.69rem;
   }
 }
 </style>

@@ -3325,5 +3325,60 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 - **Kesulitan:** menjaga aturan kondisi fisik dan status ketersediaan tetap nyambung di form edit tanpa bentrok sama alur lain yang sudah ada di `SIMASET`.
 <!-- ENTRY END -->
 
-Memasang `vitest` sebagai devDependency di folder project SIMASET (`npm install -D vitest`), menambahkan script `"test": "vitest run"` dan `"test:watch": "vitest"` di `package.json`, lalu membuat file tes percobaan `src/stores/__tests__/contoh.test.js` (`1 + 1 = 2`). Saat dijalankan lewat `npm run test`, Vitest v5.1.2 berhasil mengeksekusi `src/stores/__tests__/contoh.test.js` dan hasilnya 1 test file passed serta 1 test passed.
-- **Kesulitan:** Sempat memastikan penempatan folder `__tests__` dan penulisan script di `package.json` supaya format JSON tetap valid dan mudah dijalankan sekali pakai lewat `npm run test`.
+<!-- ENTRY START -->
+
+### Task: M5.W4.T2.1
+- **Status:** done
+- **Capaian:** sayay udah pasang `vitest` sebagai devDependency di folder project SIMASET (`npm install -D vitest`), dan menambahkan script `"test": "vitest run"` dan `"test:watch": "vitest"` di `package.json`, lalu buat file tes percobaan `src/stores/__tests__/contoh.test.js` (`1 + 1 = 2`). Saat dijalankan lewat `npm run test`, Vitest v5.1.2 berhasil mengeksekusi `src/stores/__tests__/contoh.test.js` dan hasilnya 1 test file passed serta 1 test passed.
+- **Kesulitan:** memastikan penempatan folder `__tests__` dan penulisan script di `package.json` supaya format JSON tetap valid dan mudah dijalankan sekali pakai lewat `npm run test`.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T2.2
+- **Status:** done
+- **Capaian:** saya udah buat file unit test `src/stores/__tests__/asetStore.test.js` dan nulis 4 test case buat nguji logic di `asetStore.js`:
+      1. `buatIdOtomatis()` buat mastiin kalau udah ada sampai `AST-006`, ID berikutnya jadi `AST-007` biar ga bentrok.
+      2. `tambahAset()` buat nambah aset baru ke `daftarAset` sekaligus ngecek datanya beneran kesimpen ke `localStorage.getItem('simaset_aset')`.
+      3. `hapusAset()` buat mastiin aset yang dipilih beneran kehapus sedangkan aset lain tetap aman dan ga ikut kehapus.
+      4. `jumlahTersedia`, `jumlahDipinjam`, dan `jumlahPerbaikan` (computed) buat mastiin hitungannya sesuai sama status data yang ada.
+      Pas dijalankan pakai `npm run test`, hasilnya semua lulus (2 test files passed, total 5 tests passed termasuk 4 test di `asetStore.test.js`).
+- **Kesulitan:** waktu pertama kali jalanin sempat error `ReferenceError: localStorage is not defined` karna di lingkungan tes Node.js belum ada `localStorage` bawaan browser, tapi udah aman setelah dibikinin storage tiruan sementara (`buatStorageTiruan()`) di `beforeEach`.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T2.3
+- **Status:** done
+- **Capaian:** nah jadi saya nguji test `tambahAset()` di `asetStore.test.js` dengan cara sengaja ngerusak kode aslinya di `asetStore.js` (baris `simpanKeStorage()` di dalam `tambahAset()` saya jadikan komentar `//` sementara). waktu saya jalanin `npm run test`, hasilnya test `tambahAset()` langsung gagal/merah (`1 failed`) karna `localStorage.getItem('simaset_aset')` ga nyimpan `AST-007` (cuma ada data awal `AST-001` sampai `AST-006`). habis itu komentarnya saya hapus/balikin kaya seperti semula dan saya jalankan `npm run test` lagi, hasilnya kembali hijau (`2 passed`, total `5 passed`). kalau menurut saya langkah sengaja ngerusak kode dulu ini penting buat ngebuktiin kalau test yang kita tulis beneran tajam dan peka nangkap bug soalnya kalau test selalu hijau padahal kodenya udah rusak, berarti test itu cuma pajangan dan bikin kita kegeeran ngerasa kode udah aman padahal datanya bisa hilang atau salah pas dipakai user.
+- **Kesulitan:** ---
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-09
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T2.4
+- **Status:** ---
+- **Capaian:** saya udah buat file unit test untuk pengerjaan T2.4 ini di `src/stores/__tests__/peminjamanStore.test.js` tanpa ngubah kode asli `peminjamanStore.js` sama sekali. saya milih nguji fungsi `catatPeminjaman()` dan `kembalikanAset()` karna dua fungsi ini paling krusial dan berisiko kalau ada bug, soalnya selain nyatat transaksi peminjaman/pengembalian di `peminjamanStore`, dia juga harus sinkron ngubah status aset terkait di `asetStore` (pas `AST-001` dipinjam statusnya di `asetStore` ikut berubah dari `Tersedia` jadi `Dipinjam`, dan pas `PJM-003` / `AST-002` dikembalikan statusnya di `asetStore` otomatis balik jadi `Tersedia`). jadi pas dijalanin pakai `npm run test`, hasilnya semua lulus (`3 test files passed`, total `7 tests passed`).
+- **Kesulitan:** ---
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T3
+- **Status:** done
+- **Capaian:** saya melanjutkan mencari bug dan memoles aplikasi `simaset` ini sebelum masuk Bulan 6, lalu nemu beberapa hal yang langsung diperbaiki:
+  - di bagian tabel Daftar Aset (`DaftarAsetView.vue`), aset yang dikembalikan dengan kondisi `Rusak Ringan` (kaya `AST-002`) tadinya kelihatan sama aja kayak aset normal. jadi saya tambahin tanda peringatan kecil (`!`) warna oranye di samping kode aset jika `kondisi === 'Rusak Ringan'`.
+  - di dropdown filter di `DaftarAsetView.vue`, saya tambahin 1 opsi filter baru yaitu `Kondisi: Rusak Ringan` supaya kita bisa langsung nyaring barang yang kondisinya rusak ringan.
+  - di halaman `DetailAsetView.vue` dan `FormAsetView.vue`, tombol `← Kembali ke Daftar Aset` maupun setelah simpan/batal dari halaman Edit tadinya selalu nge-reset balik ke halaman 1. jadinya diperbaiki dengan nerusin query `page`, `q`, dan `status` di seluruh alur (Daftar Aset -> Detail Aset -> Edit Aset -> kembali ke Daftar Aset), jadi posisi halaman dan filter terakhir tetap terjaga.
+  - di komponen `DsPagination.vue`, tombol nomor halaman yang tadinya memanjang semuanya diubah jadi maksimal nampilin 3 nomor halaman per blok (`1 2 3` -> `4 5 6`) dan dirapiin tampilannya buat layar mobile.
+  - di judul utama halaman `DaftarAsetView.vue`, `DataKaryawanView.vue`, dan `RiwayatPeminjamanView.vue`, ditambahin total seluruh data dalam tanda kurung (seperti `Daftar Aset (21)` dan `Data Karyawan (10)`) biar jumlah keseluruhan langsung kelihatan di atas.
+  - di dropdown filter pada `DaftarAsetView.vue`, setiap opsi filter (`Status: Semua`, `Status: Tersedia`, `Status: Dipinjam`, `Status: Maintenance`, dan `Kondisi: Rusak Ringan`) ditambahin jumlah aset masing masing secara real-time dalam tanda kurung biar admin langsung lihat rincian jumlah barang sebelum memilih filter.
+  - di dropdown filter divisi pada `DataKaryawanView.vue`, setiap opsi (`Divisi: Semua` dan masing-masing divisi) ditambahin jumlah karyawan secara real-time dalam tanda kurung biar langsung kelihatan sebaran jumlah anggota tiap divisi.
+  - di form Tambah/Edit Aset (`FormAsetView.vue`), input **Lokasi Penyimpanan** yang tadinya pakai `<datalist>` bawaan browser (tampil kotak hitam besar & panah yang melorot saat dibuka) diganti jadi dropdown kustom (*custom combobox*) yang menyatu sama desain aplikasi, tetap bisa pilih lokasi tersimpan maupun ketik lokasi baru, dan posisinya tetap presisi di tampilan desktop maupun mobile.
+  - di modal Catat Peminjaman pada `RiwayatPeminjamanView.vue`, dropdown saran **Pilih Aset** dan **Nama Peminjam** yang tadinya pakai `<datalist>` bawaan browser (kotak hitam besar) diganti jadi dropdown kustom yang bersih dan rapat, serta ditambahin tombol ikon kalender eksplisit di kolom **Tanggal Pinjam** dan **Estimasi Kembali** biar gampang diklik baik di desktop maupun layar mobile.
+- **Kesulitan:** ---
+<!-- ENTRY END -->

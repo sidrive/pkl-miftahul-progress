@@ -3,7 +3,7 @@
     <!-- Header Judul & Tombol Tambah Aset (Khusus Admin & Superadmin) -->
     <div class="page-header">
       <div>
-        <h2 class="page-title">Daftar Aset</h2>
+        <h2 class="page-title">Daftar Aset ({{ asetStore.daftarAset.length }})</h2>
         <p class="page-subtitle">Kelola seluruh aset beserta status ketersediaannya</p>
       </div>
       <DsButton
@@ -52,7 +52,7 @@
           {{
             asetStore.daftarAset.length === 0
               ? 'Tambahkan aset pertama perusahaan untuk mulai mengelola inventaris.'
-              : `Tidak ada aset yang cocok dengan kata kunci "${kataKunci}" atau status "${filterStatus}".`
+              : `Tidak ada aset yang cocok dengan kata kunci "${kataKunci}" atau filter "${filterStatus}".`
           }}
         </p>
         <div style="display:flex; justify-content:center; gap:8px;">
@@ -90,7 +90,19 @@
             </thead>
             <tbody>
               <tr v-for="item in asetPerHalaman" :key="item.id">
-                <td class="font-semibold text-nowrap">{{ item.id }}</td>
+                <td class="font-semibold text-nowrap">
+                  <span class="kode-aset-wrap">
+                    <span>{{ item.id }}</span>
+                    <span
+                      v-if="item.kondisi === 'Rusak Ringan'"
+                      class="kode-warning-badge"
+                      title="Kondisi fisik: Rusak Ringan"
+                      aria-label="Kondisi fisik: Rusak Ringan"
+                    >
+                      !
+                    </span>
+                  </span>
+                </td>
                 <td>
                   <div class="aset-item-cell">
                     <div class="aset-thumb-box"></div>
@@ -110,7 +122,7 @@
                   <button
                     type="button"
                     class="action-link"
-                    @click="router.push(`/aset/${item.id}`)"
+                    @click="bukaDetailAset(item.id)"
                   >
                     Detail -&gt;
                   </button>
@@ -133,7 +145,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
@@ -141,7 +153,8 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Inisialisasi router & Pinia store aset
+// 1. Inisialisasi route, router & Pinia store aset
+const route = useRoute()
 const router = useRouter()
 const asetStore = useAsetStore()
 
@@ -152,26 +165,37 @@ const bisaKelolaAset = computed(() => {
   return user && ['superadmin', 'admin'].includes(user.role)
 })
 
-// 3. State untuk loading, pencarian, filter status, dan paginasi
+// 3. State untuk loading, pencarian, filter status/kondisi, dan paginasi
 const isLoading = ref(true)
 const isFiltering = ref(false)
-const kataKunci = ref('')
-const filterStatus = ref('Semua')
+const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const filterStatus = ref(typeof route.query.status === 'string' ? route.query.status : 'Semua')
 const asetTersaring = ref([])
-const halamanAktif = ref(1)
+const halamanAwalQuery = Number(route.query.page)
+const halamanAktif = ref(Number.isInteger(halamanAwalQuery) && halamanAwalQuery > 0 ? halamanAwalQuery : 1)
 const itemPerHalaman = 5
 
 const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
 )
 
-// 4. Pilihan dropdown status sesuai status aset di store
-const opsiFilterStatus = [
-  { value: 'Semua', label: 'Status: Semua' },
-  { value: 'Tersedia', label: 'Status: Tersedia' },
-  { value: 'Dipinjam', label: 'Status: Dipinjam' },
-  { value: 'Perbaikan', label: 'Status: Maintenance' }
-]
+// 4. Pilihan dropdown status & kondisi rusak ringan (otomatis menampilkan jumlah masing-masing)
+const opsiFilterStatus = computed(() => {
+  const daftar = asetStore.daftarAset
+  const totalSemua = daftar.length
+  const totalTersedia = daftar.filter((item) => item.status === 'Tersedia').length
+  const totalDipinjam = daftar.filter((item) => item.status === 'Dipinjam').length
+  const totalMaintenance = daftar.filter((item) => item.status === 'Perbaikan').length
+  const totalRusakRingan = daftar.filter((item) => item.kondisi === 'Rusak Ringan').length
+
+  return [
+    { value: 'Semua', label: `Status: Semua (${totalSemua})` },
+    { value: 'Tersedia', label: `Status: Tersedia (${totalTersedia})` },
+    { value: 'Dipinjam', label: `Status: Dipinjam (${totalDipinjam})` },
+    { value: 'Perbaikan', label: `Status: Maintenance (${totalMaintenance})` },
+    { value: 'Rusak Ringan', label: `Kondisi: Rusak Ringan (${totalRusakRingan})` }
+  ]
+})
 
 // Helper ambil nomor urut dari kode aset (misal AST-007 -> 7)
 function ambilNomorKode(id) {
@@ -180,7 +204,7 @@ function ambilNomorKode(id) {
 }
 
 // 5. Fungsi penyaring & pengurutan daftar aset (aset/kode terbaru di awal, aset lama di akhir)
-function jalankanFilter() {
+function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   const hasil = asetStore.daftarAset.filter((item) => {
     const cocokCari =
@@ -188,8 +212,15 @@ function jalankanFilter() {
       item.id.toLowerCase().includes(query) ||
       item.kategori.toLowerCase().includes(query) ||
       item.lokasi.toLowerCase().includes(query)
-    const cocokStatus = filterStatus.value === 'Semua' || item.status === filterStatus.value
-    return cocokCari && cocokStatus
+
+    const cocokFilter =
+      filterStatus.value === 'Semua'
+        ? true
+        : filterStatus.value === 'Rusak Ringan'
+          ? item.kondisi === 'Rusak Ringan'
+          : item.status === filterStatus.value
+
+    return cocokCari && cocokFilter
   })
 
   asetTersaring.value = [...hasil].sort((a, b) => {
@@ -197,7 +228,15 @@ function jalankanFilter() {
     if (selisihNomor !== 0) return selisihNomor
     return String(b.id).localeCompare(String(a.id))
   })
-  halamanAktif.value = 1
+
+  if (pertahankanHalaman) {
+    const totalHalaman = Math.max(1, Math.ceil(asetTersaring.value.length / itemPerHalaman))
+    if (halamanAktif.value > totalHalaman) {
+      halamanAktif.value = totalHalaman
+    }
+  } else {
+    halamanAktif.value = 1
+  }
 }
 
 // 6. Reset pencarian & filter status
@@ -206,33 +245,46 @@ function resetFilter() {
   filterStatus.value = 'Semua'
 }
 
-// 7. Muat data aset dari Pinia store saat halaman pertama dibuka
+// 7. Buka detail aset sambil menyimpan posisi halaman & filter terakhir
+function bukaDetailAset(idAset) {
+  const query = {}
+  if (halamanAktif.value > 1) query.page = String(halamanAktif.value)
+  if (kataKunci.value.trim()) query.q = kataKunci.value.trim()
+  if (filterStatus.value !== 'Semua') query.status = filterStatus.value
+
+  router.push({
+    path: `/aset/${idAset}`,
+    query
+  })
+}
+
+// 8. Muat data aset dari Pinia store saat halaman pertama dibuka
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
-    jalankanFilter()
+    jalankanFilter(true)
     isLoading.value = false
   }, 300)
 })
 
-// 8. Pantau perubahan kata kunci & dropdown status (debounce 250ms)
+// 9. Pantau perubahan kata kunci & dropdown filter (debounce 250ms)
 let timerFilter = null
 watch([kataKunci, filterStatus], () => {
   isFiltering.value = true
   clearTimeout(timerFilter)
   timerFilter = setTimeout(() => {
-    jalankanFilter()
+    jalankanFilter(false)
     isFiltering.value = false
   }, 250)
 })
 
-// 9. Potong data untuk halaman paginasi aktif (5 aset per halaman)
+// 10. Potong data untuk halaman paginasi aktif (5 aset per halaman)
 const asetPerHalaman = computed(() => {
   const mulai = (halamanAktif.value - 1) * itemPerHalaman
   return asetTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 10. Mapping warna & label badge status aset sesuai Figma
+// 11. Mapping warna & label badge status aset sesuai Figma
 function warnaStatus(status) {
   if (status === 'Tersedia') return 'status-pill--green'
   if (status === 'Dipinjam') return 'status-pill--yellow'
@@ -245,6 +297,28 @@ function labelStatus(status) {
 </script>
 
 <style scoped>
+.kode-aset-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kode-warning-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  color: #d97706;
+  border: 1px solid #fcd34d;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+}
+
 .aset-item-cell {
   display: flex;
   align-items: center;
