@@ -1498,7 +1498,7 @@
           {
             "id": "M5.W3.T5",
             "text": "**Evaluasi Minggu ini (satu-satunya sesi bareng mentor minggu ini):** demo alur END-TO-END (login sebagai tiap role → akses dibatasi sesuai RBAC → kelola data karyawan → kelola aset → pinjam aset → tandai dikembalikan → cek riwayat), **mentor terapkan standar kualitas penuh** (coba edge case yang BELUM disebut di modul, cek responsive, cek konsistensi lintas SEMUA halaman termasuk yang baru), **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif wajib** + isi refleksi capaian/kesulitan di modul",
-            "done": false
+            "done": true
           }
         ]
       },
@@ -1544,7 +1544,7 @@
           {
             "id": "M5.W4.T4",
             "text": "**Evaluasi Minggu ini & Penutup Bulan 5 (satu-satunya sesi bareng mentor minggu ini):** demo hasil `T1`/`T2`/`T3`, termasuk jalankan `npm run test` langsung di depan mentor, **mentor terapkan standar kualitas penuh**, **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif wajib Penutup Bulan 5**: \"dari requirement awal (`M5.W1`) sampai SIMASET hari ini, bagian mana yang paling kamu banggakan, dan bagian mana yang masih terasa kurang matang?\" + isi refleksi capaian/kesulitan di modul",
-            "done": false
+            "done": true
           }
         ]
       }
