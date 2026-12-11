@@ -3272,12 +3272,14 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 <!-- ENTRY START -->
 
 ### Task: M5.W3.T5
-- **Status:** ---
+- **Status:** done
 - **Capaian:** sambil menunggu mentor untuk evaluasi, saya melakukan sedikit perbaikan tampilan dan perbaikan bug pada aplikasi, pengecekan ulang alur *end-to-end* SIMASET untuk persiapan sesi evaluasi bersama mentor (mulai dari login RBAC 3 role `superadmin`/`admin`/`staff`, kelola data karyawan, tambah & edit aset, sampai siklus peminjaman dan pengembalian).
   - Menambahkan fitur autocomplete/saran lokasi penyimpanan yang sudah ada pada form Tambah & Edit Aset (`FormAsetView.vue`) agar input lokasi lebih cepat dan konsisten.
   - Menampilkan informasi **Keperluan Pinjam** dan **Catatan Pengembalian** secara sejajar berdampingan di tabel **Detail Aset** (`DetailAsetView.vue`) dan **Riwayat Peminjaman** (`RiwayatPeminjamanView.vue`), sekaligus menampilkannya di modal konfirmasi pengembalian.
   - Menambahkan pencatatan log otomatis berwarna merah di riwayat aset setiap kali barang masuk status **Maintenance** (baik lewat form tambah/edit aset maupun saat dikembalikan dalam kondisi Rusak Berat) dengan keterangan *"Barang rusak dan lagi diperbaiki"*, serta menutup log tersebut otomatis saat perbaikan selesai.
   - [Tambahkan 1 kalimat hasil demo end-to-end & revisi dari Mas Ikhun setelah sesi selesai]
+
+  udah melakukan evaluasi.
 - **Kesulitan:** mastiin seluruh detail kecil dan *edge case* (seperti tampilan catatan pengembalian yang awalnya belum muncul di tabel, penataan posisi kotak catatan agar sejajar rapi, sampai sinkronisasi riwayat status maintenance) berjalan mulus di tampilan desktop maupun responsif HP tanpa merusak alur data yang sudah ada di Pinia store.
 <!-- ENTRY END -->
 
@@ -3381,4 +3383,38 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - di form Tambah/Edit Aset (`FormAsetView.vue`), input **Lokasi Penyimpanan** yang tadinya pakai `<datalist>` bawaan browser (tampil kotak hitam besar & panah yang melorot saat dibuka) diganti jadi dropdown kustom (*custom combobox*) yang menyatu sama desain aplikasi, tetap bisa pilih lokasi tersimpan maupun ketik lokasi baru, dan posisinya tetap presisi di tampilan desktop maupun mobile.
   - di modal Catat Peminjaman pada `RiwayatPeminjamanView.vue`, dropdown saran **Pilih Aset** dan **Nama Peminjam** yang tadinya pakai `<datalist>` bawaan browser (kotak hitam besar) diganti jadi dropdown kustom yang bersih dan rapat, serta ditambahin tombol ikon kalender eksplisit di kolom **Tanggal Pinjam** dan **Estimasi Kembali** biar gampang diklik baik di desktop maupun layar mobile.
 - **Kesulitan:** ---
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-10
+
+<!-- Acara Olsera Next -->
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T
+- **Status:** ---
+- **Capaian:** ---
+- **Kesulitan:** ---
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-11
+
+<!-- ENTRY START -->
+
+### Task: M5.W4.T4
+- **Status:** done 
+- **Capaian:** udah melakukan evaluasi dengan mentor tentang aplikasi simaset ini. evaluasi berjalan dengan lancar dan hasil evaluasi ada beberapa hal yang perlu di ubah / revisi untuk aplikasi `simaset`, kurang lebih yaitu:
+   - tambahan (pidah tugas admin ada yg bisa ediyt doank, yang peminjam, yang ngelola) bedain / simpelin tampilan tiap tiap admin. admin 1 admin 2 `(done)`
+   - histori profil karyawan (minjam barang apa aja) `(done)`
+   - limit jumlah peminjaman (karyawan)
+   - dashboard khusus yg minjamin (admin) jadi 1 modul sendiri 
+   - notif kondisi barang rusak / maintenance. `(done)`
+   - pinjam aircode
+   - code tiap barang bisa di scan, karyawan ada qrcode juga.
+   - pakai database
+- **Kesulitan:** ada beberapa hal yang harus di perbaiki / revisi.
 <!-- ENTRY END -->

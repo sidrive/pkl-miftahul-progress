@@ -110,13 +110,44 @@ export const useAsetStore = defineStore('aset', () => {
     () => daftarAset.value.filter((a) => a.status === 'Perbaikan').length
   )
 
+  // 4. Getters Notifikasi Kondisi Barang Rusak & Maintenance
+  const asetMaintenance = computed(() =>
+    daftarAset.value.filter(
+      (a) => a.status === 'Perbaikan' || a.kondisi === 'Rusak Berat'
+    )
+  )
+
+  const asetRusakRingan = computed(() =>
+    daftarAset.value.filter(
+      (a) => a.status !== 'Perbaikan' && a.kondisi === 'Rusak Ringan'
+    )
+  )
+
+  const asetBermasalah = computed(() => {
+    const daftarKritis = asetMaintenance.value.map((a) => ({
+      ...a,
+      levelNotif: 'danger',
+      labelNotif: a.kondisi === 'Rusak Berat' ? 'Rusak Berat / Maintenance' : 'Maintenance'
+    }))
+
+    const daftarPeringatan = asetRusakRingan.value.map((a) => ({
+      ...a,
+      levelNotif: 'warning',
+      labelNotif: 'Rusak Ringan'
+    }))
+
+    return [...daftarKritis, ...daftarPeringatan]
+  })
+
+  const totalNotifKondisi = computed(() => asetBermasalah.value.length)
+
   // Daftar kategori unik otomatis untuk dropdown filter & form
   const daftarKategoriUnik = computed(() => {
     const semua = daftarAset.value.map((a) => a.kategori.trim()).filter(Boolean)
     return [...new Set(semua)]
   })
 
-  // 4. Helper: Cari 1 aset berdasarkan ID (untuk DetailAsetView & mode Edit)
+  // 5. Helper: Cari 1 aset berdasarkan ID (untuk DetailAsetView & mode Edit)
   function ambilAsetById(id) {
     return daftarAset.value.find((a) => a.id.toLowerCase() === String(id).toLowerCase()) || null
   }
@@ -130,7 +161,7 @@ export const useAsetStore = defineStore('aset', () => {
     return `AST-${String(maxAngka + 1).padStart(3, '0')}`
   }
 
-  // 5. Actions CRUD Aset
+  // 6. Actions CRUD Aset
   function tambahAset(dataBaru) {
     daftarAset.value.unshift({
       ...dataBaru,
@@ -161,6 +192,10 @@ export const useAsetStore = defineStore('aset', () => {
     jumlahTersedia,
     jumlahDipinjam,
     jumlahPerbaikan,
+    asetMaintenance,
+    asetRusakRingan,
+    asetBermasalah,
+    totalNotifKondisi,
     daftarKategoriUnik,
     muatAset,
     ambilAsetById,

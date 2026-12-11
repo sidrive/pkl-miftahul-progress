@@ -40,6 +40,7 @@
         </div>
 
         <div class="detail-header-actions">
+          <!-- Tombol Edit Aset (Khusus Admin 1 / admin_aset & Superadmin) -->
           <DsButton
             v-if="bisaKelolaAset"
             variant="secondary"
@@ -49,9 +50,9 @@
             Edit Aset
           </DsButton>
 
-          <!-- Tombol Kembalikan Aset (Muncul khusus jika aset sedang Dipinjam & user Admin/Superadmin) -->
+          <!-- Tombol Kembalikan Aset (Khusus Admin 2 / admin_pinjam & Superadmin saat status Dipinjam) -->
           <DsButton
-            v-if="bisaKelolaAset && aset.status === 'Dipinjam' && transaksiAktif"
+            v-if="bisaKelolaPeminjaman && aset.status === 'Dipinjam' && transaksiAktif"
             variant="success"
             size="medium"
             @click="bukaModalKembali"
@@ -59,9 +60,9 @@
             Kembalikan Aset
           </DsButton>
 
-          <!-- Tombol Pinjamkan Aset (Wajib nonaktif jika status bukan Tersedia) -->
+          <!-- Tombol Pinjamkan Aset (Khusus Admin 2 / admin_pinjam & Superadmin, nonaktif jika bukan Tersedia) -->
           <DsButton
-            v-if="bisaKelolaAset"
+            v-if="bisaKelolaPeminjaman"
             variant="primary"
             size="medium"
             :disabled="aset.status !== 'Tersedia'"
@@ -423,6 +424,7 @@ import { useAsetStore } from '../stores/asetStore'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useKaryawan } from '../composables/useKaryawan'
 import { useFormat } from '../composables/useFormat'
+import { useAuth } from '../composables/useAuth'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsModal from '../components/Ds/DsModal.vue'
@@ -436,7 +438,9 @@ const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const { formatTanggal, warnaStatus, labelStatus } = useFormat()
+const { bisaKelolaAset, bisaKelolaPeminjaman } = useAuth()
 
+// 2. Kembali ke Daftar Aset sambil menjaga posisi halaman & filter terakhir
 function kembaliKeDaftarAset() {
   const query = {}
   if (typeof route.query.page === 'string' && route.query.page) {
@@ -455,6 +459,7 @@ function kembaliKeDaftarAset() {
   })
 }
 
+// 3. State notifikasi, modal, kalender mini, dan dropdown karyawan
 const pesanSukses = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
@@ -526,7 +531,7 @@ function pilihTanggalKalender(sel) {
   kalenderTerbuka.value = false
 }
 
-// Helper membaca catatan & deteksi kondisi pengembalian / maintenance
+// 4. Helper membaca catatan & deteksi kondisi pengembalian / maintenance
 function ambilCatatanKembali(item) {
   if (!item) return ''
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
@@ -555,14 +560,14 @@ function labelRiwayatStatus(status) {
   return 'Dipinjam'
 }
 
-// 2. Muat data aset, transaksi peminjaman, dan karyawan saat halaman dibuka
+// 5. Muat data aset, transaksi peminjaman, dan karyawan saat halaman dibuka
 onMounted(() => {
   asetStore.muatAset()
   peminjamanStore.muatPeminjaman()
   muatKaryawan()
 })
 
-// 3. Ambil data aset aktif, riwayat aset ini, & transaksi aktif (jika sedang dipinjam)
+// 6. Ambil data aset aktif, riwayat aset ini, & transaksi aktif (jika sedang dipinjam)
 const aset = computed(() => asetStore.ambilAsetById(route.params.id))
 const riwayatAsetIni = computed(() =>
   aset.value ? peminjamanStore.riwayatPerAset(aset.value.id) : []
@@ -571,13 +576,7 @@ const transaksiAktif = computed(() =>
   aset.value ? peminjamanStore.peminjamanAktifByAset(aset.value.id) : null
 )
 
-// 4. Cek role user login (Admin & Superadmin bisa kelola peminjaman & pengembalian)
-const bisaKelolaAset = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  const user = raw ? JSON.parse(raw) : null
-  return user && ['superadmin', 'admin'].includes(user.role)
-})
-
+// 7. Opsi kondisi fisik saat pengembalian aset
 const opsiKondisi = [
   { value: 'Sangat Baik', label: 'Sangat Baik' },
   { value: 'Baik', label: 'Baik' },
@@ -585,7 +584,7 @@ const opsiKondisi = [
   { value: 'Rusak Berat', label: 'Rusak Berat' }
 ]
 
-// 5. State Form Modal Peminjaman & Pengembalian (mendukung pilih saran karyawan maupun ketik manual)
+// 8. State Form Modal Peminjaman & Pengembalian (mendukung pilih saran karyawan maupun ketik manual)
 const formPinjam = reactive({
   namaPeminjam: '',
   kodeKaryawan: '',
@@ -664,7 +663,7 @@ watch(
   }
 )
 
-// 6. Buka Modal Peminjaman dengan state bersih
+// 9. Buka Modal Peminjaman dengan state bersih
 function bukaModalPinjam() {
   if (!aset.value || aset.value.status !== 'Tersedia') return
   errorModal.value = ''
@@ -683,7 +682,7 @@ function bukaModalPinjam() {
   modalPinjamTerbuka.value = true
 }
 
-// 7. Simpan Peminjaman Baru ke Pinia Store
+// 10. Simpan Peminjaman Baru ke Pinia Store
 function simpanPeminjaman() {
   errorModal.value = ''
   const namaInput = formPinjam.namaPeminjam.trim()
@@ -725,7 +724,7 @@ function simpanPeminjaman() {
   pesanSukses.value = `Berhasil mencatat peminjaman ${aset.value.nama} kepada ${namaFinal}.`
 }
 
-// 8. Buka Modal Konfirmasi Pengembalian
+// 11. Buka Modal Konfirmasi Pengembalian
 function bukaModalKembali() {
   if (!transaksiAktif.value) return
   pesanSukses.value = ''
@@ -734,7 +733,7 @@ function bukaModalKembali() {
   modalKembaliTerbuka.value = true
 }
 
-// 9. Proses Tandai Dikembalikan
+// 12. Proses Tandai Dikembalikan
 function simpanPengembalian() {
   if (!transaksiAktif.value) return
   const catatanBersih = formKembali.catatan.trim()

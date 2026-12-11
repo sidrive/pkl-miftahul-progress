@@ -87,7 +87,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     () => daftarPeminjaman.value.filter((p) => p.status === 'Dikembalikan').length
   )
 
-  // 4. Helper riwayat per aset & peminjaman aktif
+  // 4. Helper riwayat per aset, peminjaman aktif per aset, & riwayat per karyawan
   function riwayatPerAset(kodeAset) {
     return daftarPeminjaman.value.filter(
       (p) => p.kodeAset.toLowerCase() === String(kodeAset).toLowerCase()
@@ -104,6 +104,30 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     )
   }
 
+  function riwayatPerKaryawan(kodeKaryawan, namaKaryawan = '') {
+    const kodeTarget = String(kodeKaryawan || '').trim().toLowerCase()
+    const namaTarget = String(namaKaryawan || '').trim().toLowerCase()
+
+    return daftarPeminjaman.value.filter((p) => {
+      if (p.isMaintenance || p.kodePeminjam === 'MAINTENANCE') return false
+
+      const kodeItem = String(p.kodePeminjam || '').trim().toLowerCase()
+      const namaItem = String(p.namaPeminjam || '').trim().toLowerCase()
+
+      if (kodeTarget && kodeItem && kodeItem !== '-' && kodeItem !== 'manual') {
+        return kodeItem === kodeTarget
+      }
+
+      return Boolean(namaTarget && namaItem === namaTarget)
+    })
+  }
+
+  function peminjamanAktifByKaryawan(kodeKaryawan, namaKaryawan = '') {
+    return riwayatPerKaryawan(kodeKaryawan, namaKaryawan).filter(
+      (p) => p.status === 'Dipinjamkan'
+    )
+  }
+
   function buatIdTransaksiOtomatis() {
     const maxAngka = daftarPeminjaman.value.reduce((max, item) => {
       const angka = parseInt(item.id.replace('PJM-', ''), 10)
@@ -112,7 +136,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return `PJM-${String(maxAngka + 1).padStart(3, '0')}`
   }
 
-  // Sinkronkan nama & divisi peminjam pada transaksi saat data karyawan
+  // Sinkronkan nama & divisi peminjam pada transaksi saat data karyawan diubah
   function sinkronkanKaryawan(dataKaryawan) {
     if (!dataKaryawan) return
 
@@ -147,7 +171,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     }
   }
 
-  // Sinkronkan nama aset pada transaksi saat data aset
+  // Sinkronkan nama aset pada transaksi saat data aset diubah
   function sinkronkanAset(dataAset) {
     if (!dataAset) return
 
@@ -263,6 +287,8 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     muatPeminjaman,
     riwayatPerAset,
     peminjamanAktifByAset,
+    riwayatPerKaryawan,
+    peminjamanAktifByKaryawan,
     sinkronkanKaryawan,
     sinkronkanAset,
     catatPeminjaman,

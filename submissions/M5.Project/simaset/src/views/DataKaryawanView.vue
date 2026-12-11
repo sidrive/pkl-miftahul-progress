@@ -85,10 +85,28 @@
                 </td>
                 <td class="text-nowrap">{{ item.divisi }}</td>
                 <td>
-                  <span :class="['status-pill', warnaRole(item.role)]">• {{ item.role }}</span>
+                  <span :class="['status-pill', warnaRole(item.role)]">• {{ labelRoleTampil(item.role) }}</span>
                 </td>
                 <td class="text-nowrap">
-                  <button type="button" class="action-link" @click="bukaModalEdit(item)">Edit -&gt;</button>
+                  <div class="action-group">
+                    <button
+                      type="button"
+                      class="action-link action-link--secondary"
+                      @click="router.push(`/karyawan/${item.kode}`)"
+                    >
+                      Histori
+                      <span
+                        v-if="jumlahPinjamAktif(item) > 0"
+                        class="pinjam-aktif-chip"
+                        :title="`${jumlahPinjamAktif(item)} aset sedang dipinjam`"
+                      >
+                        {{ jumlahPinjamAktif(item) }}
+                      </span>
+                    </button>
+                    <button type="button" class="action-link" @click="bukaModalEdit(item)">
+                      Edit -&gt;
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -199,6 +217,8 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { labelRoleTampil } from '../composables/useAuth'
 import { useKaryawan } from '../composables/useKaryawan'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import DsButton from '../components/Ds/DsButton.vue'
@@ -208,7 +228,8 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Ambil state dan fungsi CRUD karyawan + store peminjaman
+// 1. Ambil router, state dan fungsi CRUD karyawan + store peminjaman
+const router = useRouter()
 const {
   daftarKaryawan,
   daftarDivisiUnik,
@@ -238,6 +259,10 @@ const isSuperadmin = computed(() => {
 const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterDivisi.value !== 'Semua'
 )
+
+function jumlahPinjamAktif(karyawan) {
+  return peminjamanStore.peminjamanAktifByKaryawan(karyawan.kode, karyawan.nama).length
+}
 
 // 3. State untuk kontrol modal (mode tambah/edit, pesan error/sukses, dan input khusus)
 const modalTerbuka = ref(false)
@@ -271,7 +296,8 @@ const form = reactive({
 // 5. Pilihan hak akses untuk dropdown Role
 const opsiRole = [
   { value: 'Staff', label: 'Staff (Karyawan Biasa)' },
-  { value: 'Admin', label: 'Admin (Pengelola Aset)' },
+  { value: 'admin_aset', label: 'Admin 1 — Kelola Aset' },
+  { value: 'admin_pinjam', label: 'Admin 2 — Kelola Peminjaman' },
   { value: 'Superadmin', label: 'Superadmin (Akses Penuh)' }
 ]
 
@@ -346,8 +372,10 @@ const opsiDivisiModal = computed(() => [
 
 // 12. Tentukan warna badge pill berdasarkan role karyawan
 function warnaRole(role) {
-  if (role === 'Superadmin') return 'status-pill--blue'
-  if (role === 'Admin') return 'status-pill--green'
+  const r = String(role || '').toLowerCase()
+  if (r === 'superadmin') return 'status-pill--blue'
+  if (r === 'admin_aset' || r === 'admin') return 'status-pill--green'
+  if (r === 'admin_pinjam') return 'status-pill--yellow'
   return 'status-pill--gray'
 }
 
@@ -382,6 +410,7 @@ function bukaModalEdit(item) {
   suksesModal.value = ''
   Object.assign(form, {
     ...item,
+    role: String(item.role || 'staff').toLowerCase(),
     email: item.email || `${item.kode.toLowerCase()}@simaset.id`,
     password: item.password || '123456'
   })
@@ -482,7 +511,7 @@ function simpanKaryawan() {
           email: form.email.trim().toLowerCase(),
           nama: form.nama,
           role: form.role.toLowerCase(),
-          jabatan: `${form.role} - ${form.divisi}`
+          jabatan: `${labelRoleTampil(form.role)} - ${form.divisi}`
         })
       )
       window.dispatchEvent(new Event('simaset-user-updated'))
@@ -530,6 +559,37 @@ function hapusKaryawan() {
 <style scoped>
 .cell-user { display: flex; align-items: center; gap: 12px; }
 .cell-avatar { width: 36px; height: 36px; border-radius: 8px; background-color: #eff6ff; color: #2563eb; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-link--secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #475569;
+}
+
+.action-link--secondary:hover {
+  color: #2563eb;
+}
+
+.pinjam-aktif-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  color: #b45309;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .security-box { padding: 12px 14px; margin-bottom: 16px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
 .role-lock-hint {
   margin: -4px 0 4px 0;

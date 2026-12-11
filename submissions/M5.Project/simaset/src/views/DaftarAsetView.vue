@@ -1,6 +1,6 @@
 <template>
   <div class="page-section">
-    <!-- Header Judul & Tombol Tambah Aset (Khusus Admin & Superadmin) -->
+    <!-- Header Judul & Tombol Tambah Aset (Khusus Admin 1 & Superadmin) -->
     <div class="page-header">
       <div>
         <h2 class="page-title">Daftar Aset ({{ asetStore.daftarAset.length }})</h2>
@@ -147,25 +147,20 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
+import { useAuth } from '../composables/useAuth'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Inisialisasi route, router & Pinia store aset
+// 1. Inisialisasi route, router, Pinia store aset, & hak akses
 const route = useRoute()
 const router = useRouter()
 const asetStore = useAsetStore()
+const { bisaKelolaAset } = useAuth()
 
-// 2. Cek hak akses role user login (Admin & Superadmin bisa tambah aset)
-const bisaKelolaAset = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  const user = raw ? JSON.parse(raw) : null
-  return user && ['superadmin', 'admin'].includes(user.role)
-})
-
-// 3. State untuk loading, pencarian, filter status/kondisi, dan paginasi
+// 2. State untuk loading, pencarian, filter status/kondisi, dan paginasi
 const isLoading = ref(true)
 const isFiltering = ref(false)
 const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -179,7 +174,7 @@ const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
 )
 
-// 4. Pilihan dropdown status & kondisi rusak ringan (otomatis menampilkan jumlah masing-masing)
+// 3. Pilihan dropdown status & kondisi rusak ringan (otomatis menampilkan jumlah masing-masing)
 const opsiFilterStatus = computed(() => {
   const daftar = asetStore.daftarAset
   const totalSemua = daftar.length
@@ -203,7 +198,7 @@ function ambilNomorKode(id) {
   return match ? parseInt(match[1], 10) : 0
 }
 
-// 5. Fungsi penyaring & pengurutan daftar aset (aset/kode terbaru di awal, aset lama di akhir)
+// 4. Fungsi penyaring & pengurutan daftar aset (aset/kode terbaru di awal, aset lama di akhir)
 function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   const hasil = asetStore.daftarAset.filter((item) => {
@@ -239,13 +234,13 @@ function jalankanFilter(pertahankanHalaman = false) {
   }
 }
 
-// 6. Reset pencarian & filter status
+// 5. Reset pencarian & filter status
 function resetFilter() {
   kataKunci.value = ''
   filterStatus.value = 'Semua'
 }
 
-// 7. Buka detail aset sambil menyimpan posisi halaman & filter terakhir
+// 6. Buka detail aset sambil menyimpan posisi halaman & filter terakhir
 function bukaDetailAset(idAset) {
   const query = {}
   if (halamanAktif.value > 1) query.page = String(halamanAktif.value)
@@ -258,7 +253,7 @@ function bukaDetailAset(idAset) {
   })
 }
 
-// 8. Muat data aset dari Pinia store saat halaman pertama dibuka
+// 7. Muat data aset dari Pinia store saat halaman pertama dibuka
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
@@ -267,7 +262,7 @@ onMounted(() => {
   }, 300)
 })
 
-// 9. Pantau perubahan kata kunci & dropdown filter (debounce 250ms)
+// 8. Pantau perubahan kata kunci & dropdown filter (debounce 250ms)
 let timerFilter = null
 watch([kataKunci, filterStatus], () => {
   isFiltering.value = true
@@ -278,13 +273,13 @@ watch([kataKunci, filterStatus], () => {
   }, 250)
 })
 
-// 10. Potong data untuk halaman paginasi aktif (5 aset per halaman)
+// 9. Potong data untuk halaman paginasi aktif (5 aset per halaman)
 const asetPerHalaman = computed(() => {
   const mulai = (halamanAktif.value - 1) * itemPerHalaman
   return asetTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 11. Mapping warna & label badge status aset sesuai Figma
+// 10. Mapping warna & label badge status aset sesuai Figma
 function warnaStatus(status) {
   if (status === 'Tersedia') return 'status-pill--green'
   if (status === 'Dipinjam') return 'status-pill--yellow'

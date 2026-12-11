@@ -38,13 +38,27 @@
         </router-link>
         <router-link
           to="/aset"
-          class="nav-item"
+          class="nav-item nav-item--with-badge"
           :class="{ active: route.path.startsWith('/aset') }"
           @click="sidebarTerbuka = false"
         >
-          Daftar Aset
+          <span>Daftar Aset</span>
+          <span
+            v-if="asetStore.totalNotifKondisi > 0"
+            :class="[
+              'sidebar-notif-badge',
+              asetStore.asetMaintenance.length > 0
+                ? 'sidebar-notif-badge--danger'
+                : 'sidebar-notif-badge--warning'
+            ]"
+            :title="`${asetStore.totalNotifKondisi} aset perlu perhatian`"
+          >
+            {{ asetStore.totalNotifKondisi }}
+          </span>
         </router-link>
+        <!-- Riwayat Peminjaman disembunyikan untuk Admin 1 (admin_aset) agar fokus pada master aset -->
         <router-link
+          v-if="userLogin.role !== 'admin_aset'"
           to="/riwayat"
           class="nav-item"
           active-class="active"
@@ -57,10 +71,20 @@
           v-if="userLogin.role === 'superadmin'"
           to="/karyawan"
           class="nav-item"
-          active-class="active"
+          :class="{ active: route.path.startsWith('/karyawan') }"
           @click="sidebarTerbuka = false"
         >
           Data Karyawan
+        </router-link>
+        <!-- Menu Profil & Histori Saya untuk Karyawan (staff) dan Admin 2 (admin_pinjam) -->
+        <router-link
+          v-if="userLogin.role === 'staff' || userLogin.role === 'admin_pinjam'"
+          to="/profil"
+          class="nav-item"
+          active-class="active"
+          @click="sidebarTerbuka = false"
+        >
+          Profil &amp; Histori Saya
         </router-link>
       </nav>
 
@@ -100,7 +124,104 @@
         </div>
 
         <div class="topbar-right">
-          <div class="topbar-profile">
+          <!-- Lonceng Notifikasi Kondisi Barang Rusak & Maintenance -->
+          <div ref="notifWrapperRef" class="notif-wrapper">
+            <button
+              type="button"
+              class="notif-bell-btn"
+              :title="
+                asetStore.totalNotifKondisi > 0
+                  ? `${asetStore.totalNotifKondisi} aset rusak / maintenance`
+                  : 'Semua kondisi aset baik'
+              "
+              aria-label="Notifikasi kondisi aset"
+              @click.stop="toggleDropdownNotif"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span
+                v-if="asetStore.totalNotifKondisi > 0"
+                :class="[
+                  'notif-badge-count',
+                  asetStore.asetMaintenance.length > 0
+                    ? 'notif-badge-count--danger'
+                    : 'notif-badge-count--warning'
+                ]"
+              >
+                {{ asetStore.totalNotifKondisi }}
+              </span>
+            </button>
+
+            <!-- Dropdown Daftar Notifikasi Kondisi Aset -->
+            <div v-if="dropdownNotifTerbuka" class="notif-dropdown" @click.stop>
+              <div class="notif-dropdown-header">
+                <span class="notif-dropdown-title">Notifikasi Kondisi Aset</span>
+                <span class="notif-dropdown-sub">
+                  {{ asetStore.totalNotifKondisi }} perlu perhatian
+                </span>
+              </div>
+
+              <div v-if="asetStore.asetBermasalah.length === 0" class="notif-empty">
+                Semua aset dalam kondisi baik dan siap digunakan.
+              </div>
+
+              <div v-else class="notif-list">
+                <button
+                  v-for="item in asetStore.asetBermasalah"
+                  :key="item.id"
+                  type="button"
+                  class="notif-item"
+                  @click="bukaAsetBermasalah(item.id)"
+                >
+                  <div class="notif-item-top">
+                    <span class="notif-item-code">{{ item.id }}</span>
+                    <span
+                      :class="[
+                        'notif-item-pill',
+                        item.levelNotif === 'danger'
+                          ? 'notif-item-pill--danger'
+                          : 'notif-item-pill--warning'
+                      ]"
+                    >
+                      • {{ item.labelNotif }}
+                    </span>
+                  </div>
+                  <div class="notif-item-name">{{ item.nama }}</div>
+                  <div class="notif-item-meta">
+                    {{ item.lokasi }}{{ item.keterangan ? ` • ${item.keterangan}` : '' }}
+                  </div>
+                </button>
+              </div>
+
+              <div v-if="asetStore.asetBermasalah.length > 0" class="notif-dropdown-footer">
+                <button
+                  type="button"
+                  class="notif-footer-link"
+                  @click="lihatSemuaBermasalah"
+                >
+                  Lihat di Daftar Aset -&gt;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="topbar-profile"
+            title="Lihat profil dan histori peminjaman saya"
+            @click="router.push('/profil')"
+          >
             <div class="profile-avatar">{{ inisialUser }}</div>
             <div class="profile-info">
               <span class="font-semibold" style="font-size:0.85rem; color:#0f172a;">
@@ -110,7 +231,7 @@
                 {{ userLogin.jabatan }}
               </span>
             </div>
-          </div>
+          </button>
         </div>
       </header>
 
@@ -124,12 +245,16 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAsetStore } from '../stores/asetStore'
 import DsButton from '../components/Ds/DsButton.vue'
 
-// Inisialisasi route aktif, router, dan state drawer sidebar HP
+// Inisialisasi route aktif, router, store aset, dan state drawer/dropdown
 const route = useRoute()
 const router = useRouter()
+const asetStore = useAsetStore()
 const sidebarTerbuka = ref(false)
+const dropdownNotifTerbuka = ref(false)
+const notifWrapperRef = ref(null)
 const versiUser = ref(0)
 
 // Dengarkan event pembaruan profil dari DataKaryawanView agar Topbar & Sidebar langsung ter-update
@@ -137,21 +262,52 @@ function segarkanDataUser() {
   versiUser.value++
 }
 
+// Tutup dropdown notifikasi jika user mengklik area di luar lonceng
+function handleKlikLuarNotif(event) {
+  if (!dropdownNotifTerbuka.value) return
+  if (notifWrapperRef.value && !notifWrapperRef.value.contains(event.target)) {
+    dropdownNotifTerbuka.value = false
+  }
+}
+
 onMounted(() => {
+  asetStore.muatAset()
   window.addEventListener('simaset-user-updated', segarkanDataUser)
+  document.addEventListener('click', handleKlikLuarNotif)
 })
 
 onUnmounted(() => {
   window.removeEventListener('simaset-user-updated', segarkanDataUser)
+  document.removeEventListener('click', handleKlikLuarNotif)
 })
 
-// Otomatis tutup drawer sidebar setiap kali rute halaman berpindah
+// Otomatis tutup drawer sidebar & dropdown notifikasi setiap kali rute halaman berpindah
 watch(
   () => route.path,
   () => {
     sidebarTerbuka.value = false
+    dropdownNotifTerbuka.value = false
   }
 )
+
+function toggleDropdownNotif() {
+  dropdownNotifTerbuka.value = !dropdownNotifTerbuka.value
+}
+
+function bukaAsetBermasalah(idAset) {
+  dropdownNotifTerbuka.value = false
+  router.push(`/aset/${idAset}`)
+}
+
+function lihatSemuaBermasalah() {
+  dropdownNotifTerbuka.value = false
+  const statusFilter =
+    asetStore.asetMaintenance.length > 0 ? 'Perbaikan' : 'Rusak Ringan'
+  router.push({
+    path: '/aset',
+    query: { status: statusFilter }
+  })
+}
 
 // Ambil data akun yang sedang login dari sessionStorage secara reaktif
 const userLogin = computed(() => {
@@ -181,12 +337,14 @@ const namaHalaman = computed(() => {
     'tambah-aset': 'Tambah Aset',
     'edit-aset': 'Edit Aset',
     riwayat: 'Riwayat Peminjaman',
-    karyawan: 'Data Karyawan'
+    karyawan: 'Data Karyawan',
+    'profil-saya': 'Profil & Histori Saya',
+    'profil-karyawan': 'Detail Profil Karyawan'
   }
   return mapJudul[route.name] || 'Portal Utama'
 })
 
-// Petakan jalur breadcrumb di atas judul Topbar (khusus sub-halaman aset menampilkan induknya)
+// Petakan jalur breadcrumb di atas judul Topbar (khusus sub-halaman menampilkan induknya)
 const breadcrumbHalaman = computed(() => {
   const mapBreadcrumb = {
     dashboard: 'Dashboard',
@@ -195,7 +353,12 @@ const breadcrumbHalaman = computed(() => {
     'tambah-aset': 'Daftar Aset / Tambah Aset',
     'edit-aset': 'Daftar Aset / Edit Aset',
     riwayat: 'Riwayat Peminjaman',
-    karyawan: 'Data Karyawan'
+    karyawan: 'Data Karyawan',
+    'profil-saya': 'Profil & Histori Saya',
+    'profil-karyawan':
+      userLogin.value.role === 'superadmin'
+        ? 'Data Karyawan / Profil Karyawan'
+        : 'Profil Karyawan'
   }
   return mapBreadcrumb[route.name] || namaHalaman.value
 })
@@ -203,6 +366,7 @@ const breadcrumbHalaman = computed(() => {
 // Hapus sesi user dari sessionStorage dan arahkan kembali ke halaman login
 function handleLogout() {
   sidebarTerbuka.value = false
+  dropdownNotifTerbuka.value = false
   sessionStorage.removeItem('simaset_user')
   router.push('/login')
 }
@@ -318,6 +482,36 @@ function handleLogout() {
   font-size: 0.9rem;
   font-weight: 500;
   transition: all 0.2s ease;
+}
+
+.nav-item--with-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sidebar-notif-badge--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.sidebar-notif-badge--warning {
+  background-color: #f59e0b;
+  color: #0f172a;
 }
 
 .nav-item:hover {
@@ -448,10 +642,211 @@ function handleLogout() {
   font-size: 1.15rem;
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Lonceng & Dropdown Notifikasi */
+.notif-wrapper {
+  position: relative;
+}
+
+.notif-bell-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.notif-bell-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.notif-badge-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  line-height: 1;
+}
+
+.notif-badge-count--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.notif-badge-count--warning {
+  background-color: #f59e0b;
+  color: #0f172a;
+}
+
+.notif-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  z-index: 60;
+  overflow: hidden;
+}
+
+.notif-dropdown-header {
+  padding: 12px 14px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notif-dropdown-title {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.notif-dropdown-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.notif-empty {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.notif-list {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-item {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  padding: 10px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color 0.15s ease;
+}
+
+.notif-item:hover {
+  background-color: #f8fafc;
+}
+
+.notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notif-item-code {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.notif-item-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.notif-item-pill--danger {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.notif-item-pill--warning {
+  background-color: #fffbeb;
+  color: #d97706;
+}
+
+.notif-item-name {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.notif-item-meta {
+  font-size: 0.73rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-dropdown-footer {
+  padding: 9px 14px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+}
+
+.notif-footer-link {
+  background: none;
+  border: none;
+  color: #2563eb;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notif-footer-link:hover {
+  text-decoration: underline;
+}
+
 .topbar-profile {
   display: flex;
   align-items: center;
   gap: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.topbar-profile:hover {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
 }
 
 .profile-avatar {
@@ -519,6 +914,11 @@ function handleLogout() {
 
   .topbar-heading {
     font-size: 1rem;
+  }
+
+  .notif-dropdown {
+    width: 280px;
+    right: -42px;
   }
 
   .profile-info {

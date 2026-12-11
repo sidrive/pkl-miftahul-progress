@@ -6,6 +6,10 @@ import DetailAsetView from '../views/DetailAsetView.vue'
 import FormAsetView from '../views/FormAsetView.vue'
 import RiwayatPeminjamanView from '../views/RiwayatPeminjamanView.vue'
 import DataKaryawanView from '../views/DataKaryawanView.vue'
+import ProfilKaryawanView from '../views/ProfilKaryawanView.vue'
+
+// Daftar seluruh role aktif untuk halaman yang boleh diakses bersama
+const SEMUA_ROLE = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin', 'staff']
 
 const routes = [
   {
@@ -18,39 +22,57 @@ const routes = [
     path: '/',
     name: 'dashboard',
     component: DashboardView,
-    meta: { roles: ['superadmin', 'admin', 'staff'] }
+    meta: { roles: SEMUA_ROLE }
   },
   {
     path: '/aset',
     name: 'daftar-aset',
     component: DaftarAsetView,
-    meta: { roles: ['superadmin', 'admin', 'staff'] }
+    meta: { roles: SEMUA_ROLE }
   },
   {
+    // Khusus Superadmin & Admin 1 (admin_aset) yang mengelola master aset
     path: '/aset/tambah',
     name: 'tambah-aset',
     component: FormAsetView,
-    meta: { roles: ['superadmin', 'admin'] }
+    meta: { roles: ['superadmin', 'admin_aset', 'admin'] }
   },
   {
+    // Khusus Superadmin & Admin 1 (admin_aset) yang mengelola master aset
     path: '/aset/:id/edit',
     name: 'edit-aset',
     component: FormAsetView,
-    meta: { roles: ['superadmin', 'admin'] }
+    meta: { roles: ['superadmin', 'admin_aset', 'admin'] }
   },
   {
     path: '/aset/:id',
     name: 'detail-aset',
     component: DetailAsetView,
-    meta: { roles: ['superadmin', 'admin', 'staff'] }
+    meta: { roles: SEMUA_ROLE }
   },
   {
+    // Riwayat peminjaman diakses Superadmin, Admin 2 (admin_pinjam), dan Staff (disembunyikan dari admin_aset)
     path: '/riwayat',
     name: 'riwayat',
     component: RiwayatPeminjamanView,
-    meta: { roles: ['superadmin', 'admin', 'staff'] }
+    meta: { roles: ['superadmin', 'admin_pinjam', 'admin', 'staff'] }
   },
   {
+    // Halaman profil & histori barang yang dipinjam oleh akun yang sedang login
+    path: '/profil',
+    name: 'profil-saya',
+    component: ProfilKaryawanView,
+    meta: { roles: SEMUA_ROLE }
+  },
+  {
+    // Halaman detail profil & histori peminjaman karyawan tertentu (Superadmin & Admin 2)
+    path: '/karyawan/:kode',
+    name: 'profil-karyawan',
+    component: ProfilKaryawanView,
+    meta: { roles: ['superadmin', 'admin_pinjam', 'admin', 'staff'] }
+  },
+  {
+    // Khusus Superadmin untuk mengelola data karyawan & pembagian role
     path: '/karyawan',
     name: 'karyawan',
     component: DataKaryawanView,
@@ -67,6 +89,7 @@ const router = createRouter({
   routes
 })
 
+// Navigation guard: cek sesi login di sessionStorage dan kecocokan role pada meta.roles
 router.beforeEach((to, from, next) => {
   if (localStorage.getItem('simaset_user')) {
     localStorage.removeItem('simaset_user')
@@ -83,8 +106,19 @@ router.beforeEach((to, from, next) => {
     return next('/')
   }
 
-  if (to.meta.roles && user && !to.meta.roles.includes(user.role)) {
+  const roleAktif = user ? String(user.role || '').toLowerCase() : ''
+
+  if (to.meta.roles && user && !to.meta.roles.includes(roleAktif)) {
     return next('/')
+  }
+
+  // Batasi Staff agar tidak bisa membuka detail profil karyawan lain lewat URL langsung
+  if (to.name === 'profil-karyawan' && roleAktif === 'staff') {
+    const kodeParam = String(to.params.kode || '').trim().toUpperCase()
+    const kodeUser = String(user.kode || '').trim().toUpperCase()
+    if (kodeParam !== kodeUser) {
+      return next('/profil')
+    }
   }
 
   next()

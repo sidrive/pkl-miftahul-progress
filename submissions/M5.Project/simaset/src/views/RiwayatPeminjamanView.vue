@@ -1,6 +1,6 @@
 <template>
   <div class="page-section">
-    <!-- Header Judul & Tombol Catat Peminjaman (Sesuai Figma Frame 4) -->
+    <!-- Header Judul & Tombol Catat Peminjaman (Khusus Admin 2 / admin_pinjam & Superadmin) -->
     <div class="page-header">
       <div>
         <h2 class="page-title">Riwayat Peminjaman ({{ peminjamanStore.daftarPeminjaman.length }})</h2>
@@ -114,7 +114,18 @@
                   </div>
                 </td>
                 <td>
-                  <div class="font-semibold" style="color:#0f172a;">{{ item.namaPeminjam }}</div>
+                  <button
+                    v-if="bisaLihatProfilPeminjam(item)"
+                    type="button"
+                    class="peminjam-profile-link"
+                    :title="`Lihat profil & histori peminjaman ${item.namaPeminjam}`"
+                    @click="bukaProfilPeminjam(item)"
+                  >
+                    {{ item.namaPeminjam }}
+                  </button>
+                  <div v-else class="font-semibold" style="color:#0f172a;">
+                    {{ item.namaPeminjam }}
+                  </div>
                   <div style="font-size:0.76rem; color:#94a3b8;">{{ item.divisi }}</div>
                   <div
                     v-if="item.keperluan || (item.status === 'Dikembalikan' && ambilCatatanKembali(item))"
@@ -199,7 +210,7 @@
       </div>
     </DsCard>
 
-    <!-- MODAL 1: Catat Peminjaman Aset (Sesuai Figma Frame 6) -->
+    <!-- MODAL 1: Catat Peminjaman Aset -->
     <DsModal
       v-model="modalPinjamTerbuka"
       title="Catat Peminjaman Aset"
@@ -457,6 +468,7 @@ import { useAsetStore } from '../stores/asetStore'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useKaryawan } from '../composables/useKaryawan'
 import { useFormat } from '../composables/useFormat'
+import { useAuth } from '../composables/useAuth'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
@@ -464,14 +476,15 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Inisialisasi router, Pinia store, & composables
+// 1. Inisialisasi router, Pinia store, & composables (Admin 2 / admin_pinjam & Superadmin bisa kelola transaksi)
 const router = useRouter()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const { formatTanggal, warnaStatus } = useFormat()
+const { bisaKelolaPeminjaman: bisaKelolaTransaksi } = useAuth()
 
-// Helper aman membaca catatan pengembalian & deteksi maintenance
+// 2. Helper aman membaca catatan pengembalian & deteksi maintenance
 function ambilCatatanKembali(item) {
   if (!item) return ''
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
@@ -485,12 +498,35 @@ function isCatatanRusak(teks) {
   return /rusak|cacat|perbaik|maintenance/i.test(String(teks || ''))
 }
 
-// 2. Cek hak akses role user login (Admin & Superadmin bisa catat peminjaman & pengembalian)
-const bisaKelolaTransaksi = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  const user = raw ? JSON.parse(raw) : null
-  return user && ['superadmin', 'admin'].includes(user.role)
-})
+function cariKodeKaryawanTransaksi(item) {
+  if (!item || isLogMaintenance(item)) return ''
+  const kodeLangsung = String(item.kodePeminjam || '').trim().toUpperCase()
+  if (kodeLangsung && kodeLangsung !== '-' && kodeLangsung !== 'MANUAL') {
+    const adaDiMaster = daftarKaryawan.value.some(
+      (k) => String(k.kode || '').trim().toUpperCase() === kodeLangsung
+    )
+    if (adaDiMaster) return kodeLangsung
+  }
+
+  const namaTarget = String(item.namaPeminjam || '').trim().toLowerCase()
+  const cocokNama = daftarKaryawan.value.find(
+    (k) => String(k.nama || '').trim().toLowerCase() === namaTarget
+  )
+  return cocokNama ? cocokNama.kode : ''
+}
+
+function bisaLihatProfilPeminjam(item) {
+  return Boolean(bisaKelolaTransaksi.value && cariKodeKaryawanTransaksi(item))
+}
+
+function bukaProfilPeminjam(item) {
+  const kode = cariKodeKaryawanTransaksi(item)
+  if (!kode) return
+  router.push({
+    path: `/karyawan/${kode}`,
+    query: { from: 'riwayat' }
+  })
+}
 
 // 3. State filter, pencarian, paginasi, dan modal
 const isLoading = ref(true)
@@ -892,6 +928,24 @@ function simpanPengembalian() {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+.peminjam-profile-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: #2563eb;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+
+.peminjam-profile-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
 }
 
 .aksi-group {

@@ -1,4 +1,5 @@
 import { ref, computed } from "vue";
+import { labelRoleTampil } from "./useAuth";
 
 // State bersama (Single Source of Truth) agar seluruh halaman membaca data yang sama
 const daftarKaryawan = ref([]);
@@ -10,7 +11,7 @@ const dataAwalKaryawan = [
     nama: "Agus Supriadidi",
     alamat: "Jl. Raden Patah No. 11, Batam Center",
     divisi: "Divisi IT",
-    role: "Superadmin",
+    role: "superadmin",
     email: "superadmin@simaset.id",
     password: "123456",
   },
@@ -18,45 +19,45 @@ const dataAwalKaryawan = [
     kode: "KRY-02",
     nama: "Bambang Yudi Sadeo",
     alamat: "Bengkong Langit, blok B no 223",
-    divisi: "Divisi IT",
-    role: "Admin",
-    email: "admin@simaset.id",
+    divisi: "Divisi Inventaris",
+    role: "admin_aset",
+    email: "admin.aset@simaset.id",
     password: "123456",
   },
   {
     kode: "KRY-03",
-    nama: "Mariana Budy",
-    alamat: "Taman Raya thp 3, Batam Kota",
-    divisi: "Divisi Keuangan",
-    role: "Staff",
-    email: "budy@simaset.id",
+    nama: "Siti Rahmawati",
+    alamat: "Perum. Dutamas Blok E No. 8, Batam Kota",
+    divisi: "Divisi Operasional",
+    role: "admin_pinjam",
+    email: "admin.pinjam@simaset.id",
     password: "123456",
   },
   {
     kode: "KRY-04",
-    nama: "Alex Santoso",
-    alamat: "Bengkong Harapan II Blok P no. 161",
-    divisi: "Divisi Operasional",
-    role: "Staff",
-    email: "alex@simaset.id",
+    nama: "Mariana Budy",
+    alamat: "Taman Raya thp 3, Batam Kota",
+    divisi: "Divisi Keuangan",
+    role: "staff",
+    email: "budy@simaset.id",
     password: "123456",
   },
   {
     kode: "KRY-05",
-    nama: "Rina Kusuma",
-    alamat: "Komp. Orchid Blok D no. 2",
-    divisi: "Divisi Sales",
-    role: "Staff",
-    email: "rina@simaset.id",
+    nama: "Alex Santoso",
+    alamat: "Bengkong Harapan II Blok P no. 161",
+    divisi: "Divisi Operasional",
+    role: "staff",
+    email: "alex@simaset.id",
     password: "123456",
   },
   {
     kode: "KRY-06",
-    nama: "Dedi Kurniawan",
-    alamat: "Batu Aji Permai Blok C No. 14",
-    divisi: "Divisi Operasional",
-    role: "Staff",
-    email: "dedi@simaset.id",
+    nama: "Rina Kusuma",
+    alamat: "Komp. Orchid Blok D no. 2",
+    divisi: "Divisi Sales",
+    role: "staff",
+    email: "rina@simaset.id",
     password: "123456",
   },
 ];
@@ -69,7 +70,6 @@ function simpanKeStorage() {
 }
 
 export function useKaryawan() {
-  // Muat data dari localStorage dan sesuaikan password lama (< 6 karakter) ke default '123456'
   function muatKaryawan() {
     const tersimpan = localStorage.getItem("simaset_karyawan");
     if (tersimpan) {
@@ -94,7 +94,6 @@ export function useKaryawan() {
     muatKaryawan();
   }
 
-  // Daftar divisi unik otomatis untuk dropdown filter & modal
   const daftarDivisiUnik = computed(() => {
     const semua = daftarKaryawan.value
       .map((k) => k.divisi.trim())
@@ -102,7 +101,6 @@ export function useKaryawan() {
     return [...new Set(semua)];
   });
 
-  // Generator kode karyawan berikutnya (KRY-07, dst.)
   function buatKodeOtomatis() {
     const maxAngka = daftarKaryawan.value.reduce((max, item) => {
       const angka = parseInt(item.kode.replace("KRY-", ""), 10);
@@ -111,7 +109,6 @@ export function useKaryawan() {
     return `KRY-${String(maxAngka + 1).padStart(2, "0")}`;
   }
 
-  // Tambah karyawan baru dengan password default minimal 6 karakter ('123456')
   function tambahKaryawan(dataBaru) {
     const emailBersih = (
       dataBaru.email || `${dataBaru.kode.toLowerCase()}@simaset.id`
@@ -130,7 +127,6 @@ export function useKaryawan() {
     simpanKeStorage();
   }
 
-  // Perbarui data karyawan yang sudah ada (termasuk email & password)
   function ubahKaryawan(kodeLama, dataUpdate) {
     const index = daftarKaryawan.value.findIndex((k) => k.kode === kodeLama);
     if (index !== -1) {
@@ -148,13 +144,11 @@ export function useKaryawan() {
     }
   }
 
-  // Hapus karyawan berdasarkan kode
   function hapusKaryawanByKode(kode) {
     daftarKaryawan.value = daftarKaryawan.value.filter((k) => k.kode !== kode);
     simpanKeStorage();
   }
 
-  // Validasi login dari email atau kode karyawan (case-sensitive: huruf besar/kecil harus persis)
   function cekLoginKaryawan(identitasInput, passwordInput) {
     const input = identitasInput.trim();
     const cocok = daftarKaryawan.value.find((k) => {
@@ -169,12 +163,13 @@ export function useKaryawan() {
 
     if (!cocok) return null;
 
+    const roleNormal = cocok.role.toLowerCase();
     return {
       kode: cocok.kode,
       email: cocok.email || `${cocok.kode.toLowerCase()}@simaset.id`,
       nama: cocok.nama,
-      role: cocok.role.toLowerCase(),
-      jabatan: `${cocok.role} - ${cocok.divisi}`,
+      role: roleNormal,
+      jabatan: `${labelRoleTampil(roleNormal)} - ${cocok.divisi}`,
     };
   }
 
