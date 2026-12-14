@@ -59,8 +59,12 @@
         />
         <DsStatCard
           label="Sedang Dipinjam"
-          :value="jumlahSedangDipinjam"
-          desc="Aset yang masih dibawa"
+          :value="`${jumlahSedangDipinjam} / ${kuotaKaryawanTarget.batas}`"
+          :desc="
+            kuotaKaryawanTarget.penuh
+              ? 'Kuota pinjam penuh (batas maksimal)'
+              : `Sisa kuota peminjaman: ${kuotaKaryawanTarget.sisa} aset`
+          "
           variant="yellow"
         />
         <DsStatCard
@@ -232,7 +236,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useKaryawan } from '../composables/useKaryawan'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useFormat } from '../composables/useFormat'
-import { labelRoleTampil } from '../composables/useAuth'
+import { useAuth, labelRoleTampil } from '../composables/useAuth'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
@@ -243,23 +247,19 @@ import DsPagination from '../components/Ds/DsPagination.vue'
 // 1. Inisialisasi route, router, composables, & store
 const route = useRoute()
 const router = useRouter()
+const { userAktif: userLogin, bisaKelolaKaryawan } = useAuth()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const peminjamanStore = usePeminjamanStore()
 const { formatTanggal, warnaStatus } = useFormat()
 
-// 2. Muat data karyawan dan peminjaman saat halaman dibuka
+// 2. Muat data karyawan dan peminjaman saat halaman dibuka + pastikan scroll berada di paling atas
 onMounted(() => {
+  window.scrollTo({ top: 0, behavior: 'auto' })
   muatKaryawan()
   peminjamanStore.muatPeminjaman()
 })
 
-// 3. Ambil data user login dari sessionStorage
-const userLogin = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  return raw ? JSON.parse(raw) : null
-})
-
-// Tentukan apakah halaman dibuka pada mode '/profil' (profil sendiri) atau '/karyawan/:kode'
+// 3. Tentukan apakah halaman dibuka pada mode '/profil' (profil sendiri) atau '/karyawan/:kode'
 const modeProfilSaya = computed(() => !route.params.kode)
 
 const kodeTarget = computed(() => {
@@ -290,7 +290,7 @@ const karyawanTarget = computed(() => {
 // 4. Navigasi tombol kembali sesuai asal halaman
 const teksTombolKembali = computed(() => {
   if (route.query.from === 'riwayat') return 'Kembali ke Riwayat Peminjaman'
-  if (userLogin.value?.role === 'superadmin') return 'Kembali ke Data Karyawan'
+  if (bisaKelolaKaryawan.value) return 'Kembali ke Data Karyawan'
   return 'Kembali ke Riwayat Peminjaman'
 })
 
@@ -299,17 +299,33 @@ function kembaliKeHalamanSebelumnya() {
     router.push('/riwayat')
     return
   }
-  if (userLogin.value?.role === 'superadmin') {
+  if (bisaKelolaKaryawan.value) {
     router.push('/karyawan')
     return
   }
   router.push('/riwayat')
 }
 
-// 5. Ambil seluruh riwayat peminjaman milik karyawan target
+// 5. Ambil seluruh riwayat & kuota peminjaman aktif milik karyawan target
 const riwayatKaryawan = computed(() => {
   if (!karyawanTarget.value) return []
   return peminjamanStore.riwayatPerKaryawan(
+    karyawanTarget.value.kode,
+    karyawanTarget.value.nama
+  )
+})
+
+const kuotaKaryawanTarget = computed(() => {
+  if (!karyawanTarget.value) {
+    return {
+      batas: peminjamanStore.batasMaksimalPinjam,
+      jumlahAktif: 0,
+      sisa: peminjamanStore.batasMaksimalPinjam,
+      penuh: false,
+      daftarAktif: []
+    }
+  }
+  return peminjamanStore.cekKuotaKaryawan(
     karyawanTarget.value.kode,
     karyawanTarget.value.nama
   )
@@ -376,6 +392,7 @@ function warnaRole(role) {
   if (r === 'superadmin') return 'status-pill--blue'
   if (r === 'admin_aset' || r === 'admin') return 'status-pill--green'
   if (r === 'admin_pinjam') return 'status-pill--yellow'
+  if (r === 'admin_karyawan') return 'status-pill--purple'
   return 'status-pill--gray'
 }
 </script>
@@ -397,6 +414,7 @@ function warnaRole(role) {
 
 .profil-header-card {
   padding: 22px 24px;
+  scroll-margin-top: 92px;
 }
 
 .profil-header-left {
@@ -458,6 +476,11 @@ function warnaRole(role) {
   margin: 4px 0 0 0;
   font-size: 0.8rem;
   color: #64748b;
+}
+
+.status-pill--purple {
+  background-color: #f3e8ff;
+  color: #7e22ce;
 }
 
 .profil-stats-grid {

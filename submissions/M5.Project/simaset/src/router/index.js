@@ -9,7 +9,7 @@ import DataKaryawanView from '../views/DataKaryawanView.vue'
 import ProfilKaryawanView from '../views/ProfilKaryawanView.vue'
 
 // Daftar seluruh role aktif untuk halaman yang boleh diakses bersama
-const SEMUA_ROLE = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin', 'staff']
+const SEMUA_ROLE = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin_karyawan', 'admin', 'staff']
 
 const routes = [
   {
@@ -51,7 +51,7 @@ const routes = [
     meta: { roles: SEMUA_ROLE }
   },
   {
-    // Riwayat peminjaman diakses Superadmin, Admin 2 (admin_pinjam), dan Staff (disembunyikan dari admin_aset)
+    // Riwayat peminjaman diakses Superadmin, Admin 2 (admin_pinjam), dan Staff
     path: '/riwayat',
     name: 'riwayat',
     component: RiwayatPeminjamanView,
@@ -65,18 +65,18 @@ const routes = [
     meta: { roles: SEMUA_ROLE }
   },
   {
-    // Halaman detail profil & histori peminjaman karyawan tertentu (Superadmin & Admin 2)
+    // Halaman detail profil & histori peminjaman karyawan tertentu (Superadmin, Admin 2, Admin 3)
     path: '/karyawan/:kode',
     name: 'profil-karyawan',
     component: ProfilKaryawanView,
-    meta: { roles: ['superadmin', 'admin_pinjam', 'admin', 'staff'] }
+    meta: { roles: ['superadmin', 'admin_pinjam', 'admin_karyawan', 'admin', 'staff'] }
   },
   {
-    // Khusus Superadmin untuk mengelola data karyawan & pembagian role
+    // Khusus Superadmin & Admin 3 (admin_karyawan) untuk mengelola data karyawan
     path: '/karyawan',
     name: 'karyawan',
     component: DataKaryawanView,
-    meta: { roles: ['superadmin'] }
+    meta: { roles: ['superadmin', 'admin_karyawan'] }
   },
   {
     path: '/:pathMatch(.*)*',
@@ -86,7 +86,13 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+    return { top: 0, left: 0 }
+  }
 })
 
 // Navigation guard: cek sesi login di sessionStorage dan kecocokan role pada meta.roles

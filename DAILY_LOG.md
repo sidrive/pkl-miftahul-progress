@@ -3418,3 +3418,25 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
    - pakai database
 - **Kesulitan:** ada beberapa hal yang harus di perbaiki / revisi.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-14 // Minggu 2
+
+<!-- Udah masuk ke Bulan 6 minggu pertama, pengerjaan task disini -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T
+- **Status:** done 
+- **Capaian:** melanjutkan revisi / tambahan untuk aplikasi `simaset` dari tanggal 12 desember 2026, update aplikasi:
+  - tambahan (pidah tugas admin ada yang bisa edit doank, yang peminjam, yang ngelola) bedain / simpelin tampilan tiap tiap admin. admin 1 (`admin_aset`), admin 2 (`admin_pinjam`), & admin 3 (`admin_karyawan`) `(done)`
+  - histori profil karyawan (minjam barang apa aja) + perbaikan posisi scroll topbar & sinkronisasi data `(done)`
+  - limit jumlah peminjaman (karyawan) `(done)` — menambahkan aturan maksimal 2 aset aktif per karyawan di `peminjamanStore.js` (`BATAS_MAKSIMAL_PINJAM = 2` & `cekKuotaKaryawan`), menampilkan indikator kuota (`0/2 aktif`, `Penuh 2/2`) serta mengunci tombol simpan saat kuota penuh di modal pinjam `DetailAsetView.vue` & `RiwayatPeminjamanView.vue`, dan menampilkan sisa kuota di kartu statistik `ProfilKaryawanView.vue`.
+  - dashboard khusus yg minjamin (admin) jadi 1 modul sendiri `(done)` — membuat komponen terpadu `ModulPeminjamanAdmin.vue` (Pusat Layanan Peminjaman Aset dengan deteksi peminjaman terlambat, 4 kartu statistik sirkulasi, daftar barang sedang dipinjam dengan tombol cepat Kembalikan, dan daftar aset tersedia dengan tombol cepat Pinjamkan), mengintegrasikannya di `DashboardView.vue` khusus role `admin_pinjam`, serta menyesuaikan label menu & judul topbar menjadi `Modul Peminjaman` di `AppLayout.vue`.
+  - notif kondisi barang rusak / maintenance. `(done)`
+  - pinjam aircode
+  - code tiap barang bisa di scan, karyawan ada qrcode juga.
+  - pakai database
+- **Kesulitan:** ---
+<!-- ENTRY END -->
