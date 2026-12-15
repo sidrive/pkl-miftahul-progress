@@ -173,6 +173,37 @@ pemahaman konsep). Alasannya: di tahap latihan, kecepatan memahami konsep baru l
 begitu masuk project mandiri yang mensimulasikan kerja nyata, kecepatan TIDAK LAGI jadi ukuran
 utama — kualitas yang jadi ukuran utama.
 
+## Cara Mencatat/Melaporkan Task Project SIMASET di `DAILY_LOG.md` (mulai Bulan 5)
+
+Beda dari latihan Bulan 1-4 (1 task kecil, sekali kerja, sekali log), project SIMASET dikerjakan
+bertahap, kadang 1 task butuh beberapa hari, kadang progres lanjut sebelum breakdown resmi minggu
+baru ada. Supaya `scripts/update_progress.js` bisa membaca progres dengan benar dan mentor tidak
+perlu menebak-nebak status sebenarnya, ikuti aturan ini tiap kali mencatat:
+
+1. **Status HARUS diisi tegas: `done` atau belum (jangan dibiarkan `---`)** kalau pekerjaan hari itu
+   untuk 1 ID tertentu sudah benar-benar selesai & sudah dites — meski kamu lanjut mengerjakan ID
+   lain di hari yang sama. Contoh yang SALAH: status dibiarkan `---` padahal isi "Capaian" sudah
+   bilang "hasilnya semua lulus". Begitu hasilnya sudah jelas (lulus semua / berhasil / selesai),
+   langsung tulis `done` di status — jangan tunggu "sekalian nanti" di entry berikutnya.
+2. **1 ID task = 1 bagian/entry log yang jelas.** Jangan satukan beberapa ID berbeda jadi 1 cerita
+   panjang tanpa pemisah (sulit dibaca script maupun mentor). Kalau 1 hari kerja mencakup beberapa
+   ID task, buat bagian `### Task: <ID>` terpisah untuk masing-masing, meski isinya singkat.
+3. **Daftar revisi/feedback dari evaluasi (misal hasil `T4`/`T5`) — jangan ditulis sebagai 1 daftar
+   datar dengan tulisan `(done)` disisipkan di tengah kalimat.** Ini bikin sulit dilacak mana yang
+   benar-benar selesai. Sebagai gantinya, tulis sebagai checklist markdown (`- [ ]` / `- [x]`), 1
+   baris per poin revisi, dan HANYA centang (`- [x]`) kalau poin itu sudah benar-benar dikerjakan
+   DAN dites — bukan baru dipikirkan caranya. Poin yang belum jelas maksudnya (misal istilah yang
+   kamu sendiri lupa detailnya) tulis apa adanya + tandai `(perlu klarifikasi ke mentor)`, jangan
+   ditebak-tebak sendiri.
+4. **Tunggu breakdown resmi sebelum mulai ID minggu baru** (sudah berulang beberapa kali — lihat
+   riwayat `M5.W2`/`M5.W3`/`M5.W4`): kalau terpaksa mulai duluan karena inisiatif, tulis dengan ID
+   SEMENTARA yang jelas ditandai `(ID sementara, tunggu breakdown resmi)`, bukan asal pakai ID
+   minggu yang salah atau menaruhnya di bawah heading bulan yang keliru.
+5. **Entry kosong (status `---`, capaian `---`) untuk hari libur/acara (contoh: 10 Desember 2026,
+   "Acara Olsera Next") boleh dan JUSTRU BENAR** — lebih baik begitu daripada tidak ada entry sama
+   sekali untuk hari itu, supaya riwayat tetap lengkap dan jelas kenapa tidak ada progres hari itu
+   (tulis alasannya di komentar HTML seperti contoh 10 Desember).
+
 ## Untuk mentor (review checkpoint)
 
 Saat demo/evaluasi mingguan (task `T*.Evaluasi`), jangan cuma minta Gazi menjalankan ulang

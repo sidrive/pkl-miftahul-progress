@@ -1560,12 +1560,22 @@
         "tasks": [
           {
             "id": "M6.W1.T1",
-            "text": "Lanjutan fitur project internal (sisa dari bulan 5)",
+            "text": "**Limit jumlah peminjaman per karyawan**: tentukan aturan bisnis sederhana (misal maksimal 2-3 aset dipinjam bersamaan per karyawan), terapkan validasi saat `catatPeminjaman()` dipanggil (tolak + pesan error jelas kalau sudah mencapai limit) — JELASKAN alasan angka limit yang kamu pilih di log",
             "done": false
           },
           {
             "id": "M6.W1.T2",
-            "text": "Bug fixing ringan project internal",
+            "text": "**Dashboard khusus Admin Peminjaman (`admin_pinjam`)**: buat 1 modul/tampilan dashboard terpisah yang fokus ke data peminjaman (aset sedang dipinjam, akan jatuh tempo, keterlambatan jika ada) — BUKAN cuma dashboard aset yang sama untuk semua role seperti sekarang",
+            "done": false
+          },
+          {
+            "id": "M6.W1.T2.1",
+            "text": "**[Wajib Refleksi]** Poin revisi \"pinjam aircode\" di log `M5.W4.T4` belum jelas maksudnya — konfirmasi ke mentor dulu sebelum dikerjakan, tulis hasil klarifikasinya di log (jangan ditebak sendiri, sesuai aturan baru di panduan)",
+            "done": false
+          },
+          {
+            "id": "M6.W1.T3",
+            "text": "**Evaluasi Minggu ini (satu-satunya sesi bareng mentor minggu ini):** demo limit peminjaman (`T1`) + dashboard admin peminjaman (`T2`), **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif**: bahas 2 item revisi besar yang masih di backlog (scan QR code aset/karyawan, migrasi dari `localStorage` ke database/API nyata) — putuskan bareng mentor apakah salah satu/keduanya masuk scope Bulan 6 lanjutan atau dijadwalkan terpisah, + isi refleksi capaian/kesulitan di modul",
             "done": false
           }
         ]

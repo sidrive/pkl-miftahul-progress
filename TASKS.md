@@ -556,10 +556,21 @@
 
 ## Bulan 6 — Lanjut Internal + Mulai Project Pribadi (13 Des 2026 – 12 Jan 2027)
 
-### Minggu 1
+### Minggu 1 (14 – 18 Desember 2026)
 
-- [ ] <!-- id: M6.W1.T1 --> Lanjutan fitur project internal (sisa dari bulan 5)
-- [ ] <!-- id: M6.W1.T2 --> Bug fixing ringan project internal
+> 🧭 **Wajib baca lagi:** [`docs/PANDUAN_BELAJAR_DAN_AI.md`](../docs/PANDUAN_BELAJAR_DAN_AI.md) — termasuk bagian baru **"Cara Mencatat/Melaporkan Task Project SIMASET"**, berlaku mulai minggu ini (ada pola status log yang perlu diperbaiki, lihat catatan di bawah).
+> 🗓️ ⚠️ **Catatan logging:** entry `M5.W4.T2.4` (9 Desember) statusnya masih `---` padahal "Capaian" sudah bilang "semua lulus, 7 tests passed" — **ini seharusnya `done`**. Minta Gazi perbaiki status entry itu. Pola serupa juga terlihat di entry evaluasi `M5.W4.T4` (11 Desember): daftar revisi ditulis sebagai 1 paragraf datar dengan `(done)` disisipkan di tengah kalimat — sudah dirapikan jadi checklist eksplisit di bawah, tapi ke depan tolong Gazi ikuti format checklist sejak awal (lihat panduan baru).
+>
+> **Minggu ini = tuntaskan revisi evaluasi `M5.W4.T4` (11 Des) yang BELUM selesai.** Dari daftar revisi, yang sudah dikerjakan Gazi hari itu juga (dikonfirmasi lewat cek kode langsung): pemisahan tampilan Admin 1 (`admin_aset`)/Admin 2 (`admin_pinjam`), histori profil karyawan (`ProfilKaryawanView.vue`), dan notifikasi kondisi barang rusak/maintenance (banner di `DashboardView.vue`). Sisanya di bawah ini BELUM ada di kode — itu yang jadi scope minggu ini.
+
+- Checklist revisi evaluasi `M5.W4.T4` (11 Desember 2026):
+  - [x] Pemisahan tampilan/akses Admin 1 (`admin_aset`) vs Admin 2 (`admin_pinjam`) — sudah ada (`useAuth.js`, `router/index.js`)
+  - [x] Histori profil karyawan (barang apa saja yang pernah dipinjam) — sudah ada (`ProfilKaryawanView.vue`)
+  - [x] Notifikasi kondisi barang rusak/maintenance — sudah ada (banner `DashboardView.vue`)
+  - [ ] <!-- id: M6.W1.T1 --> **Limit jumlah peminjaman per karyawan**: tentukan aturan bisnis sederhana (misal maksimal 2-3 aset dipinjam bersamaan per karyawan), terapkan validasi saat `catatPeminjaman()` dipanggil (tolak + pesan error jelas kalau sudah mencapai limit) — JELASKAN alasan angka limit yang kamu pilih di log
+  - [ ] <!-- id: M6.W1.T2 --> **Dashboard khusus Admin Peminjaman (`admin_pinjam`)**: buat 1 modul/tampilan dashboard terpisah yang fokus ke data peminjaman (aset sedang dipinjam, akan jatuh tempo, keterlambatan jika ada) — BUKAN cuma dashboard aset yang sama untuk semua role seperti sekarang
+  - [ ] <!-- id: M6.W1.T2.1 --> **[Wajib Refleksi]** Poin revisi "pinjam aircode" di log `M5.W4.T4` belum jelas maksudnya — konfirmasi ke mentor dulu sebelum dikerjakan, tulis hasil klarifikasinya di log (jangan ditebak sendiri, sesuai aturan baru di panduan)
+- [ ] <!-- id: M6.W1.T3 --> **Evaluasi Minggu ini (satu-satunya sesi bareng mentor minggu ini):** demo limit peminjaman (`T1`) + dashboard admin peminjaman (`T2`), **mentor minta minimal 1 revisi nyata** sebelum PR di-approve, **+ retrospektif**: bahas 2 item revisi besar yang masih di backlog (scan QR code aset/karyawan, migrasi dari `localStorage` ke database/API nyata) — putuskan bareng mentor apakah salah satu/keduanya masuk scope Bulan 6 lanjutan atau dijadwalkan terpisah, + isi refleksi capaian/kesulitan di modul
 
 ### Minggu 2
 
