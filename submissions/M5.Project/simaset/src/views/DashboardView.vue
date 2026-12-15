@@ -1,5 +1,9 @@
 <template>
-  <div class="dashboard-page">
+  <!-- Tampilan 1 Modul Terpadu Khusus Admin 2 (admin_pinjam) -->
+  <ModulPeminjamanAdmin v-if="isAdminPeminjaman" />
+
+  <!-- Tampilan Dashboard Ringkasan Standar untuk Superadmin, Admin Aset, Admin Karyawan, & Staff -->
+  <div v-else class="dashboard-page">
     <!-- Header Baris Judul & Tombol Tambah Aset -->
     <div class="dash-header">
       <div>
@@ -199,6 +203,7 @@ import { useAsetStore } from '../stores/asetStore'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useFormat } from '../composables/useFormat'
 import { useAuth } from '../composables/useAuth'
+import ModulPeminjamanAdmin from '../components/ModulPeminjamanAdmin.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
@@ -208,7 +213,9 @@ const router = useRouter()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { formatTanggal, warnaStatus } = useFormat()
-const { bisaKelolaAset } = useAuth()
+const { userAktif, bisaKelolaAset } = useAuth()
+
+const isAdminPeminjaman = computed(() => userAktif.value?.role === 'admin_pinjam')
 
 // 2. Muat data aset dan transaksi peminjaman saat halaman dibuka
 onMounted(() => {

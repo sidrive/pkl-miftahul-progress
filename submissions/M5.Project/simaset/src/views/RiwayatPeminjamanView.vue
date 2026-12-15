@@ -280,7 +280,7 @@
         </div>
 
         <div class="form-row-2">
-          <!-- Dropdown Kustom Nama Peminjam -->
+          <!-- Dropdown Kustom Nama Peminjam (dengan indikator kuota) -->
           <div class="combo-wrap">
             <div class="combo-input-box">
               <DsInput
@@ -330,7 +330,25 @@
                       <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
                       <span class="combo-item-sub">{{ k.divisi }}</span>
                     </div>
-                    <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                    <div class="combo-item-right">
+                      <span
+                        :class="[
+                          'quota-mini-pill',
+                          infoKuotaKaryawan(k).penuh
+                            ? 'quota-mini-pill--full'
+                            : infoKuotaKaryawan(k).jumlahAktif > 0
+                              ? 'quota-mini-pill--warn'
+                              : 'quota-mini-pill--ok'
+                        ]"
+                      >
+                        {{
+                          infoKuotaKaryawan(k).penuh
+                            ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
+                            : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
+                        }}
+                      </span>
+                      <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                    </div>
                   </button>
                 </div>
                 <div v-else class="combo-dropdown-empty">
@@ -345,6 +363,42 @@
             label="Divisi / Departemen"
             placeholder="Otomatis / ketik divisi"
           />
+        </div>
+
+        <!-- Indikator Kuota Peminjaman Karyawan Terpilih -->
+        <div
+          v-if="kuotaPeminjamTerpilih"
+          :class="[
+            'quota-banner',
+            kuotaPeminjamTerpilih.penuh ? 'quota-banner--danger' : 'quota-banner--info'
+          ]"
+        >
+          <div class="quota-banner-head">
+            <span>
+              Kuota Peminjaman Aktif:
+              <strong>{{ kuotaPeminjamTerpilih.jumlahAktif }} / {{ kuotaPeminjamTerpilih.batas }} aset</strong>
+            </span>
+            <span class="quota-banner-badge">
+              {{
+                kuotaPeminjamTerpilih.penuh
+                  ? 'Batas Maksimal Tercapai'
+                  : `Sisa kuota: ${kuotaPeminjamTerpilih.sisa}`
+              }}
+            </span>
+          </div>
+          <div v-if="kuotaPeminjamTerpilih.daftarAktif.length > 0" class="quota-banner-list">
+            Sedang dipinjam:
+            <strong>
+              {{
+                kuotaPeminjamTerpilih.daftarAktif
+                  .map((item) => `${item.namaAset} (${item.kodeAset})`)
+                  .join(', ')
+              }}
+            </strong>
+          </div>
+          <div v-if="kuotaPeminjamTerpilih.penuh" class="quota-banner-warn">
+            Karyawan ini harus mengembalikan minimal 1 aset terlebih dahulu sebelum meminjam aset baru.
+          </div>
         </div>
 
         <!-- Baris Input Tanggal dengan Tombol Kalender Eksplisit -->
@@ -409,7 +463,12 @@
           <DsButton type="button" variant="secondary" size="medium" @click="modalPinjamTerbuka = false">
             Batal
           </DsButton>
-          <DsButton type="submit" variant="primary" size="medium">
+          <DsButton
+            type="submit"
+            variant="primary"
+            size="medium"
+            :disabled="Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)"
+          >
             Simpan Peminjaman
           </DsButton>
         </div>
@@ -634,6 +693,21 @@ function pilihAset(asetItem) {
   formPinjam.kodeAset = asetItem.id
   dropdownAsetTerbuka.value = false
 }
+
+function infoKuotaKaryawan(karyawanItem) {
+  return peminjamanStore.cekKuotaKaryawan(karyawanItem.kode, karyawanItem.nama)
+}
+
+const kuotaPeminjamTerpilih = computed(() => {
+  const namaInput = formPinjam.namaPeminjam.trim()
+  if (!namaInput) return null
+
+  const cocok = cariKaryawanDariInput(namaInput)
+  if (cocok) {
+    return peminjamanStore.cekKuotaKaryawan(cocok.kode, cocok.nama)
+  }
+  return peminjamanStore.cekKuotaKaryawan(formPinjam.kodeKaryawan || 'MANUAL', namaInput)
+})
 
 const karyawanSaranTersaring = computed(() => {
   const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
@@ -1126,6 +1200,36 @@ function simpanPengembalian() {
   white-space: nowrap;
 }
 
+.combo-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quota-mini-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.quota-mini-pill--ok {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.quota-mini-pill--warn {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.quota-mini-pill--full {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
 .combo-dropdown-item:hover {
   background-color: #2563eb;
   color: #ffffff;
@@ -1153,6 +1257,54 @@ function simpanPengembalian() {
   font-size: 0.78rem;
   line-height: 1.3;
   color: #475569;
+}
+
+/* Kotak Info Kuota Peminjaman */
+.quota-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quota-banner--info {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.quota-banner--danger {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.quota-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quota-banner-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.75);
+}
+
+.quota-banner-list {
+  font-size: 0.74rem;
+}
+
+.quota-banner-warn {
+  font-size: 0.74rem;
+  font-weight: 600;
 }
 
 /* Date Field dengan Tombol Kalender Eksplisit */

@@ -34,7 +34,7 @@
           exact-active-class="active"
           @click="sidebarTerbuka = false"
         >
-          Dashboard
+          {{ isAdminPeminjaman ? 'Modul Peminjaman' : 'Dashboard' }}
         </router-link>
         <router-link
           to="/aset"
@@ -56,9 +56,9 @@
             {{ asetStore.totalNotifKondisi }}
           </span>
         </router-link>
-        <!-- Riwayat Peminjaman disembunyikan untuk Admin 1 (admin_aset) agar fokus pada master aset -->
+        <!-- Riwayat Peminjaman disembunyikan untuk Admin 1 (admin_aset) & Admin 3 (admin_karyawan) -->
         <router-link
-          v-if="userLogin.role !== 'admin_aset'"
+          v-if="userLogin.role !== 'admin_aset' && userLogin.role !== 'admin_karyawan'"
           to="/riwayat"
           class="nav-item"
           active-class="active"
@@ -66,9 +66,9 @@
         >
           Riwayat Peminjaman
         </router-link>
-        <!-- Menu Data Karyawan khusus untuk Superadmin (RBAC) -->
+        <!-- Menu Data Karyawan khusus untuk Superadmin & Admin 3 (admin_karyawan) -->
         <router-link
-          v-if="userLogin.role === 'superadmin'"
+          v-if="bisaKelolaKaryawan"
           to="/karyawan"
           class="nav-item"
           :class="{ active: route.path.startsWith('/karyawan') }"
@@ -76,9 +76,13 @@
         >
           Data Karyawan
         </router-link>
-        <!-- Menu Profil & Histori Saya untuk Karyawan (staff) dan Admin 2 (admin_pinjam) -->
+        <!-- Menu Profil & Histori Saya untuk Karyawan (staff), Admin 2 (admin_pinjam), dan Admin 3 (admin_karyawan) -->
         <router-link
-          v-if="userLogin.role === 'staff' || userLogin.role === 'admin_pinjam'"
+          v-if="
+            userLogin.role === 'staff' ||
+            userLogin.role === 'admin_pinjam' ||
+            userLogin.role === 'admin_karyawan'
+          "
           to="/profil"
           class="nav-item"
           active-class="active"
@@ -246,12 +250,14 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
+import { useAuth } from '../composables/useAuth'
 import DsButton from '../components/Ds/DsButton.vue'
 
-// Inisialisasi route aktif, router, store aset, dan state drawer/dropdown
+// Inisialisasi route aktif, router, store aset, composable auth, dan state drawer/dropdown
 const route = useRoute()
 const router = useRouter()
 const asetStore = useAsetStore()
+const { bisaKelolaKaryawan } = useAuth()
 const sidebarTerbuka = ref(false)
 const dropdownNotifTerbuka = ref(false)
 const notifWrapperRef = ref(null)
@@ -323,6 +329,8 @@ const userLogin = computed(() => {
       }
 })
 
+const isAdminPeminjaman = computed(() => userLogin.value.role === 'admin_pinjam')
+
 // Ambil huruf depan nama user sebagai inisial lingkaran avatar
 const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
@@ -331,7 +339,7 @@ const inisialUser = computed(() => {
 // Petakan nama route aktif menjadi judul utama yang tampil di Topbar
 const namaHalaman = computed(() => {
   const mapJudul = {
-    dashboard: 'Dashboard',
+    dashboard: isAdminPeminjaman.value ? 'Modul Peminjaman' : 'Dashboard',
     'daftar-aset': 'Daftar Aset',
     'detail-aset': 'Detail Aset',
     'tambah-aset': 'Tambah Aset',
@@ -347,7 +355,7 @@ const namaHalaman = computed(() => {
 // Petakan jalur breadcrumb di atas judul Topbar (khusus sub-halaman menampilkan induknya)
 const breadcrumbHalaman = computed(() => {
   const mapBreadcrumb = {
-    dashboard: 'Dashboard',
+    dashboard: isAdminPeminjaman.value ? 'Modul Peminjaman' : 'Dashboard',
     'daftar-aset': 'Daftar Aset',
     'detail-aset': 'Daftar Aset / Detail Aset',
     'tambah-aset': 'Daftar Aset / Tambah Aset',
@@ -355,10 +363,9 @@ const breadcrumbHalaman = computed(() => {
     riwayat: 'Riwayat Peminjaman',
     karyawan: 'Data Karyawan',
     'profil-saya': 'Profil & Histori Saya',
-    'profil-karyawan':
-      userLogin.value.role === 'superadmin'
-        ? 'Data Karyawan / Profil Karyawan'
-        : 'Profil Karyawan'
+    'profil-karyawan': bisaKelolaKaryawan.value
+      ? 'Data Karyawan / Profil Karyawan'
+      : 'Profil Karyawan'
   }
   return mapBreadcrumb[route.name] || namaHalaman.value
 })

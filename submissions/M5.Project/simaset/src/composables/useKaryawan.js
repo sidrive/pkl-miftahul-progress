@@ -60,6 +60,15 @@ const dataAwalKaryawan = [
     email: "rina@simaset.id",
     password: "123456",
   },
+  {
+    kode: "KRY-07",
+    nama: "Hendra Wijaya",
+    alamat: "Komp. Tiban Indah Permai Blok C No. 14",
+    divisi: "Divisi HRD",
+    role: "admin_karyawan",
+    email: "admin.karyawan@simaset.id",
+    password: "123456",
+  },
 ];
 
 function simpanKeStorage() {
@@ -75,13 +84,37 @@ export function useKaryawan() {
     if (tersimpan) {
       const parsed = JSON.parse(tersimpan);
       let adaPerubahan = false;
-      daftarKaryawan.value = parsed.map((k) => {
+      const hasilMap = parsed.map((k) => {
         if (!k.password || k.password.length < 6) {
           adaPerubahan = true;
           return { ...k, password: "123456" };
         }
         return k;
       });
+
+      // Migrasi otomatis akun demo Admin 3 (admin_karyawan) jika belum ada di localStorage lama
+      const sudahAdaAdminKaryawan = hasilMap.some(
+        (k) =>
+          String(k.role || "").toLowerCase() === "admin_karyawan" ||
+          String(k.email || "").toLowerCase() === "admin.karyawan@simaset.id",
+      );
+      if (!sudahAdaAdminKaryawan) {
+        const kodeBaru = hasilMap.some((k) => k.kode === "KRY-07")
+          ? `KRY-${String(hasilMap.length + 1).padStart(2, "0")}`
+          : "KRY-07";
+        hasilMap.push({
+          kode: kodeBaru,
+          nama: "Hendra Wijaya",
+          alamat: "Komp. Tiban Indah Permai Blok C No. 14",
+          divisi: "Divisi HRD",
+          role: "admin_karyawan",
+          email: "admin.karyawan@simaset.id",
+          password: "123456",
+        });
+        adaPerubahan = true;
+      }
+
+      daftarKaryawan.value = hasilMap;
       if (adaPerubahan) simpanKeStorage();
     } else {
       daftarKaryawan.value = dataAwalKaryawan;

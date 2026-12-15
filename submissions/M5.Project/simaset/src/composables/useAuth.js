@@ -20,9 +20,9 @@ export function useAuth() {
     ['superadmin', 'admin_pinjam', 'admin'].includes(roleAktif.value)
   )
 
-  // Hanya Superadmin yang boleh kelola data karyawan & hak akses
+  // Superadmin & Admin 3 (admin_karyawan) boleh kelola data karyawan
   const bisaKelolaKaryawan = computed(() =>
-    roleAktif.value === 'superadmin'
+    ['superadmin', 'admin_karyawan'].includes(roleAktif.value)
   )
 
   return {
@@ -39,6 +39,7 @@ export function labelRoleTampil(role) {
   if (r === 'superadmin') return 'Superadmin'
   if (r === 'admin_aset') return 'Admin 1 (Aset)'
   if (r === 'admin_pinjam') return 'Admin 2 (Peminjaman)'
+  if (r === 'admin_karyawan') return 'Admin 3 (Karyawan)'
   if (r === 'admin') return 'Admin'
   return 'Staff'
 }

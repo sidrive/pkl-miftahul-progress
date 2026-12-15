@@ -2,13 +2,32 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useAsetStore } from './asetStore'
 
+// Batas maksimal aset yang boleh sedang dipinjam bersamaan oleh 1 karyawan (Single Source of Truth)
+export const BATAS_MAKSIMAL_PINJAM = 2
+
+// Helper format tanggal lokal YYYY-MM-DD (mengikuti jam lokal WIB, bukan UTC)
+export function ambilTanggalHariIniLokal() {
+  const sekarang = new Date()
+  const tahun = sekarang.getFullYear()
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, '0')
+  const tanggal = String(sekarang.getDate()).padStart(2, '0')
+  return `${tahun}-${bulan}-${tanggal}`
+}
+
+function normalisasiTeks(nilai) {
+  return String(nilai || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+}
+
 // Data awal transaksi peminjaman (konsisten dengan status awal asetStore: AST-002 sedang Dipinjam)
 const dataAwalPeminjaman = [
   {
     id: 'PJM-003',
     kodeAset: 'AST-002',
     namaAset: 'Dell Latitude 5430',
-    kodePeminjam: 'KRY-04',
+    kodePeminjam: 'KRY-05',
     namaPeminjam: 'Alex Santoso',
     divisi: 'Divisi Operasional',
     tglPinjam: '2026-11-13',
@@ -23,7 +42,7 @@ const dataAwalPeminjaman = [
     id: 'PJM-002',
     kodeAset: 'AST-001',
     namaAset: 'MacBook Pro M2 14"',
-    kodePeminjam: 'KRY-03',
+    kodePeminjam: 'KRY-04',
     namaPeminjam: 'Mariana Budy',
     divisi: 'Divisi Keuangan',
     tglPinjam: '2026-11-04',
@@ -38,7 +57,7 @@ const dataAwalPeminjaman = [
     id: 'PJM-001',
     kodeAset: 'AST-003',
     namaAset: 'Proyektor Epson EB-X500',
-    kodePeminjam: 'KRY-05',
+    kodePeminjam: 'KRY-06',
     namaPeminjam: 'Rina Kusuma',
     divisi: 'Divisi Sales',
     tglPinjam: '2026-10-18',
@@ -89,30 +108,28 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
 
   // 4. Helper riwayat per aset, peminjaman aktif per aset, & riwayat per karyawan
   function riwayatPerAset(kodeAset) {
-    return daftarPeminjaman.value.filter(
-      (p) => p.kodeAset.toLowerCase() === String(kodeAset).toLowerCase()
-    )
+    const target = normalisasiTeks(kodeAset)
+    return daftarPeminjaman.value.filter((p) => normalisasiTeks(p.kodeAset) === target)
   }
 
   function peminjamanAktifByAset(kodeAset) {
+    const target = normalisasiTeks(kodeAset)
     return (
       daftarPeminjaman.value.find(
-        (p) =>
-          p.kodeAset.toLowerCase() === String(kodeAset).toLowerCase() &&
-          p.status === 'Dipinjamkan'
+        (p) => normalisasiTeks(p.kodeAset) === target && p.status === 'Dipinjamkan'
       ) || null
     )
   }
 
   function riwayatPerKaryawan(kodeKaryawan, namaKaryawan = '') {
-    const kodeTarget = String(kodeKaryawan || '').trim().toLowerCase()
-    const namaTarget = String(namaKaryawan || '').trim().toLowerCase()
+    const kodeTarget = normalisasiTeks(kodeKaryawan)
+    const namaTarget = normalisasiTeks(namaKaryawan)
 
     return daftarPeminjaman.value.filter((p) => {
       if (p.isMaintenance || p.kodePeminjam === 'MAINTENANCE') return false
 
-      const kodeItem = String(p.kodePeminjam || '').trim().toLowerCase()
-      const namaItem = String(p.namaPeminjam || '').trim().toLowerCase()
+      const kodeItem = normalisasiTeks(p.kodePeminjam)
+      const namaItem = normalisasiTeks(p.namaPeminjam)
 
       if (kodeTarget && kodeItem && kodeItem !== '-' && kodeItem !== 'manual') {
         return kodeItem === kodeTarget
@@ -128,9 +145,25 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     )
   }
 
+  // Cek kuota peminjaman aktif karyawan terhadap batas maksimal
+  function cekKuotaKaryawan(kodeKaryawan, namaKaryawan = '') {
+    const daftarAktif = peminjamanAktifByKaryawan(kodeKaryawan, namaKaryawan)
+    const jumlahAktif = daftarAktif.length
+    const sisa = Math.max(0, BATAS_MAKSIMAL_PINJAM - jumlahAktif)
+    const penuh = jumlahAktif >= BATAS_MAKSIMAL_PINJAM
+
+    return {
+      batas: BATAS_MAKSIMAL_PINJAM,
+      jumlahAktif,
+      sisa,
+      penuh,
+      daftarAktif
+    }
+  }
+
   function buatIdTransaksiOtomatis() {
     const maxAngka = daftarPeminjaman.value.reduce((max, item) => {
-      const angka = parseInt(item.id.replace('PJM-', ''), 10)
+      const angka = parseInt(String(item.id || '').replace('PJM-', ''), 10)
       return !isNaN(angka) && angka > max ? angka : max
     }, 0)
     return `PJM-${String(maxAngka + 1).padStart(3, '0')}`
@@ -140,14 +173,14 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
   function sinkronkanKaryawan(dataKaryawan) {
     if (!dataKaryawan) return
 
-    const kodeTarget = String(dataKaryawan.kode || '').trim().toLowerCase()
-    const namaLamaTarget = String(dataKaryawan.namaLama || '').trim().toLowerCase()
-    const namaBaruTarget = String(dataKaryawan.nama || '').trim().toLowerCase()
+    const kodeTarget = normalisasiTeks(dataKaryawan.kode)
+    const namaLamaTarget = normalisasiTeks(dataKaryawan.namaLama)
+    const namaBaruTarget = normalisasiTeks(dataKaryawan.nama)
 
     let adaPerubahan = false
     daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
-      const kodeItem = String(item.kodePeminjam || '').trim().toLowerCase()
-      const namaItem = String(item.namaPeminjam || '').trim().toLowerCase()
+      const kodeItem = normalisasiTeks(item.kodePeminjam)
+      const namaItem = normalisasiTeks(item.namaPeminjam)
 
       const cocokKode = kodeTarget && kodeItem === kodeTarget
       const cocokNama =
@@ -175,16 +208,16 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
   function sinkronkanAset(dataAset) {
     if (!dataAset) return
 
-    const kodeTarget = String(dataAset.id || dataAset.kodeAset || '').trim().toLowerCase()
-    const namaLamaTarget = String(dataAset.namaLama || '').trim().toLowerCase()
+    const kodeTarget = normalisasiTeks(dataAset.id || dataAset.kodeAset)
+    const namaLamaTarget = normalisasiTeks(dataAset.namaLama)
     const namaBaru = String(dataAset.nama || dataAset.namaAset || '').trim()
 
     if (!namaBaru) return
 
     let adaPerubahan = false
     daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
-      const kodeItem = String(item.kodeAset || '').trim().toLowerCase()
-      const namaItem = String(item.namaAset || '').trim().toLowerCase()
+      const kodeItem = normalisasiTeks(item.kodeAset)
+      const namaItem = normalisasiTeks(item.namaAset)
 
       const cocokKode = kodeTarget && kodeItem === kodeTarget
       const cocokNamaLama = namaLamaTarget && namaItem === namaLamaTarget
@@ -205,7 +238,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     }
   }
 
-  // 5. Action Pinjam Aset (dilengkapi penjagaan ganda agar aset non-Tersedia tidak bisa dipinjam)
+  // 5. Action Pinjam Aset (wajib peminjam terdaftar + penjagaan status aset & limit 2 aset)
   function catatPeminjaman(payload) {
     asetStore.muatAset()
     const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
@@ -214,14 +247,33 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       return { sukses: false, pesan: 'Aset tidak tersedia untuk dipinjam.' }
     }
 
+    const kodePeminjamBersih = String(payload.kodePeminjam || '').trim().toUpperCase()
+    if (!kodePeminjamBersih || kodePeminjamBersih === '-' || kodePeminjamBersih === 'MANUAL') {
+      return {
+        sukses: false,
+        pesan: 'Peminjam wajib dipilih dari data karyawan yang terdaftar.'
+      }
+    }
+
+    const kuota = cekKuotaKaryawan(kodePeminjamBersih, payload.namaPeminjam)
+    if (kuota.penuh) {
+      const daftarNamaAset = kuota.daftarAktif
+        .map((item) => `${item.namaAset} (${item.kodeAset})`)
+        .join(', ')
+      return {
+        sukses: false,
+        pesan: `${payload.namaPeminjam.trim()} sudah mencapai batas maksimal ${kuota.batas} peminjaman aktif (${daftarNamaAset}). Kembalikan aset sebelumnya terlebih dahulu.`
+      }
+    }
+
     const transaksiBaru = {
       id: buatIdTransaksiOtomatis(),
       kodeAset: asetTarget.id,
       namaAset: asetTarget.nama,
-      kodePeminjam: payload.kodePeminjam || '-',
+      kodePeminjam: kodePeminjamBersih,
       namaPeminjam: payload.namaPeminjam.trim(),
       divisi: payload.divisi.trim(),
-      tglPinjam: payload.tglPinjam,
+      tglPinjam: payload.tglPinjam || ambilTanggalHariIniLokal(),
       estimasiKembali: payload.estimasiKembali || '-',
       tglKembali: null,
       keperluan: (payload.keperluan || '').trim(),
@@ -241,7 +293,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true, data: transaksiBaru }
   }
 
-  // 6. Action Kembalikan Aset (otomatis masuk Maintenance jika kondisi saat kembali 'Rusak Berat')
+  // 6. Action Kembalikan Aset (terpusat: otomatis buat log Maintenance jika kondisi 'Rusak Berat')
   function kembalikanAset(idTransaksi, catatanKembali = '', kondisiTerbaru = '') {
     const index = daftarPeminjaman.value.findIndex((p) => p.id === idTransaksi)
     if (index === -1) {
@@ -257,15 +309,39 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     const asetTarget = asetStore.ambilAsetById(transaksi.kodeAset)
     const kondisiFinal = kondisiTerbaru || (asetTarget ? asetTarget.kondisi : 'Baik')
     const statusSetelahKembali = kondisiFinal === 'Rusak Berat' ? 'Perbaikan' : 'Tersedia'
+    const catatanBersih = catatanKembali.trim()
+    const hariIni = ambilTanggalHariIniLokal()
 
-    const hariIni = new Date().toISOString().slice(0, 10)
     daftarPeminjaman.value[index] = {
       ...transaksi,
       tglKembali: hariIni,
-      catatanKembali: catatanKembali.trim() || 'Dikembalikan dalam kondisi baik',
+      catatanKembali: catatanBersih || 'Dikembalikan dalam kondisi baik',
+      catatanPengembalian: catatanBersih || 'Dikembalikan dalam kondisi baik',
       kondisiKembali: kondisiFinal,
       status: 'Dikembalikan'
     }
+
+    // Jika dikembalikan dalam kondisi Rusak Berat, otomatis sisipkan log Maintenance merah
+    if (statusSetelahKembali === 'Perbaikan') {
+      daftarPeminjaman.value.unshift({
+        id: `MNT-${Date.now()}`,
+        kodeAset: transaksi.kodeAset,
+        namaAset: transaksi.namaAset,
+        kodePeminjam: 'MAINTENANCE',
+        namaPeminjam: 'Tim Maintenance / IT',
+        divisi: 'Perbaikan Inventaris',
+        tglPinjam: hariIni,
+        estimasiKembali: '',
+        tglKembali: '',
+        keperluan: catatanBersih
+          ? `Barang rusak dan lagi diperbaiki (${catatanBersih})`
+          : 'Barang rusak dan lagi diperbaiki',
+        catatanPengembalian: '',
+        isMaintenance: true,
+        status: 'Maintenance'
+      })
+    }
+
     simpanKeStorage()
 
     if (asetTarget) {
@@ -280,6 +356,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
   }
 
   return {
+    batasMaksimalPinjam: BATAS_MAKSIMAL_PINJAM,
     daftarPeminjaman,
     totalTransaksi,
     jumlahSedangDipinjam,
@@ -289,6 +366,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     peminjamanAktifByAset,
     riwayatPerKaryawan,
     peminjamanAktifByKaryawan,
+    cekKuotaKaryawan,
     sinkronkanKaryawan,
     sinkronkanAset,
     catatPeminjaman,
