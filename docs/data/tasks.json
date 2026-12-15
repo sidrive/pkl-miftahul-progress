@@ -1561,17 +1561,17 @@
           {
             "id": "M6.W1.T1",
             "text": "**Limit jumlah peminjaman per karyawan**: tentukan aturan bisnis sederhana (misal maksimal 2-3 aset dipinjam bersamaan per karyawan), terapkan validasi saat `catatPeminjaman()` dipanggil (tolak + pesan error jelas kalau sudah mencapai limit) — JELASKAN alasan angka limit yang kamu pilih di log",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W1.T2",
             "text": "**Dashboard khusus Admin Peminjaman (`admin_pinjam`)**: buat 1 modul/tampilan dashboard terpisah yang fokus ke data peminjaman (aset sedang dipinjam, akan jatuh tempo, keterlambatan jika ada) — BUKAN cuma dashboard aset yang sama untuk semua role seperti sekarang",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W1.T2.1",
             "text": "**[Wajib Refleksi]** Poin revisi \"pinjam aircode\" di log `M5.W4.T4` belum jelas maksudnya — konfirmasi ke mentor dulu sebelum dikerjakan, tulis hasil klarifikasinya di log (jangan ditebak sendiri, sesuai aturan baru di panduan)",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W1.T3",

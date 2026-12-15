@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-12-15",
+    "task": "M6.W1.T2.1",
+    "status": "done",
+    "capaian": "saya udah konfirmasi langsung ke mentor soal poin revisi `\"pinjam aircode\"` yang sempat bikin bingung di log sebelumnya. dari jawaban mentor (*\"Iya bener yg QR code itu, typo sepertinya mas\"*), kata `\"aircode\"` itu cuma salah ketik (typo) dari **QR Code**. jadi maksud alurnya nanti bukan fitur terpisah yang aneh, melainkan fitur peminjaman lewat scan **QR Code barang/aset** dan **QR Code karyawan** agar proses catat peminjaman lebih cepat tanpa perlu mengetik nama barang dan peminjam satu per satu (dan fiturnya masuk ke daftar backlog pengembangan berikutnya bersama migrasi ke database).",
+    "kesulitan": "awal awal saya bingung soal fitur ini karna istilah `\"aircode\"` belum jelas maksudnya. sesuai aturan di panduan baru, saya gak menebak nebak sendiri sebelum dikerjakan. soalnya baru dengan soal aircode, rupanya typo...."
+  },
+  {
+    "date": "2026-12-15",
+    "task": "M6.W1.T2",
+    "status": "done",
+    "capaian": "saya udah buat modul/tampilan dashboard khusus untuk **Admin Peminjaman (`admin_pinjam`)** melalui komponen terpadu `ModulPeminjamanAdmin.vue` yang dirender di `DashboardView.vue` saat role `admin_pinjam` login, serta memperbarui label menu sidebar & judul topbar menjadi **Modul Peminjaman** di `AppLayout.vue`.",
+    "kesulitan": "di awal pengerjaan, tampilan utama untuk `admin_pinjam` masih menyatu dan sama dengan dashboard aset biasa, lalu beberapa logika penyimpanan serta pengecekan tanggal keterlambatan sempat terpisah di komponen (belum terpusat di store) dan tombol kalender/tampilan mobile di modal peminjaman sempat terpotong. Sekarang udah saya pisah menjadi 1 modul khusus (`ModulPeminjamanAdmin.vue`) dengan tampilan yang berbeda dan fokus ke sirkulasi peminjaman, serta udah dilakukan *polish pass* pada notifikasi lonceng Topbar, navigasi asal halaman, dan lebar kolom tabel."
+  },
+  {
+    "date": "2026-12-15",
+    "task": "M6.W1.T1",
+    "status": "done",
+    "capaian": "saya udah membuat aturan batas maksimal peminjaman aktif per karyawan sebanyak **2 aset** di `peminjamanStore.js` (`BATAS_MAKSIMAL_PINJAM = 2` & fungsi `cekKuotaKaryawan`).",
+    "kesulitan": "pada pengerjaan update aplikasi saya mengalami bentrok logika pengecekan kuota waktu input peminjam masih bisa diketik manual bebas—kalau ada karyawan dengan nama yang mirip, typo, atau spasi ganda, sistem jadi bingung menghitung jumlah pinjaman aktifnya dan limit 2 aset bisa lolos. jadi saya perbaiki dengan menerapkan validasi *strict autocomplete* dan *auto-fill* dari master data karyawan terdaftar (otomatis mengisi kode karyawan dan divisi saat dipilih, serta mengunci tombol simpan kalau nama belum dipilih dari saran daftar karyawan)."
+  },
+  {
+    "date": "2026-12-15",
+    "task": "M6.W1.T",
+    "status": "done",
+    "capaian": "melanjutkan revisi dan tambahan untuk aplikasi `simaset` dari tanggal 12 Desember 2026, update aplikasi `simaset`:",
+    "kesulitan": "Di awal update pembagian role, menu Riwayat Peminjaman sempat disembunyikan dari `admin_aset` padahal di dashboard-nya ada tombol `Lihat Semua ->` ke riwayat, dan menu `Profil & Histori Saya` belum tampil di semua role admin. Selain itu label input nama peminjam yang kepanjangan sempat turun baris sehingga tidak sejajar dengan kolom divisi, dan validasi di `RiwayatPeminjamanView.vue` masih bisa diketik manual. Sekarang semuanya udah saya samakan dan rapikan."
+  },
+  {
     "date": "2026-12-14",
     "task": "M6.W1.T",
     "status": "done",
@@ -30,7 +58,7 @@
   {
     "date": "2026-12-09",
     "task": "M5.W4.T2.4",
-    "status": "---",
+    "status": "done",
     "capaian": "saya udah buat file unit test untuk pengerjaan T2.4 ini di `src/stores/__tests__/peminjamanStore.test.js` tanpa ngubah kode asli `peminjamanStore.js` sama sekali. saya milih nguji fungsi `catatPeminjaman()` dan `kembalikanAset()` karna dua fungsi ini paling krusial dan berisiko kalau ada bug, soalnya selain nyatat transaksi peminjaman/pengembalian di `peminjamanStore`, dia juga harus sinkron ngubah status aset terkait di `asetStore` (pas `AST-001` dipinjam statusnya di `asetStore` ikut berubah dari `Tersedia` jadi `Dipinjam`, dan pas `PJM-003` / `AST-002` dikembalikan statusnya di `asetStore` otomatis balik jadi `Tersedia`). jadi pas dijalanin pakai `npm run test`, hasilnya semua lulus (`3 test files passed`, total `7 tests passed`).",
     "kesulitan": "---"
   },
