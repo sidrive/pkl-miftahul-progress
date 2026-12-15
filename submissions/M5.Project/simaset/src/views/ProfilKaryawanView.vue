@@ -287,23 +287,42 @@ const karyawanTarget = computed(() => {
   return null
 })
 
-// 4. Navigasi tombol kembali sesuai asal halaman
+// 4. Navigasi tombol kembali sesuai asal halaman beserta posisi page & filter terakhir
 const teksTombolKembali = computed(() => {
+  if (route.query.from === 'modul-pinjam') return 'Kembali ke Modul Peminjaman'
   if (route.query.from === 'riwayat') return 'Kembali ke Riwayat Peminjaman'
   if (bisaKelolaKaryawan.value) return 'Kembali ke Data Karyawan'
   return 'Kembali ke Riwayat Peminjaman'
 })
 
 function kembaliKeHalamanSebelumnya() {
+  const queryAsal = {}
+  if (typeof route.query.page === 'string' && route.query.page) {
+    queryAsal.page = route.query.page
+  }
+  if (typeof route.query.q === 'string' && route.query.q) {
+    queryAsal.q = route.query.q
+  }
+  if (typeof route.query.divisi === 'string' && route.query.divisi) {
+    queryAsal.divisi = route.query.divisi
+  }
+  if (typeof route.query.status === 'string' && route.query.status) {
+    queryAsal.status = route.query.status
+  }
+
+  if (route.query.from === 'modul-pinjam') {
+    router.push('/')
+    return
+  }
   if (route.query.from === 'riwayat') {
-    router.push('/riwayat')
+    router.push({ path: '/riwayat', query: queryAsal })
     return
   }
   if (bisaKelolaKaryawan.value) {
-    router.push('/karyawan')
+    router.push({ path: '/karyawan', query: queryAsal })
     return
   }
-  router.push('/riwayat')
+  router.push({ path: '/riwayat', query: queryAsal })
 }
 
 // 5. Ambil seluruh riwayat & kuota peminjaman aktif milik karyawan target

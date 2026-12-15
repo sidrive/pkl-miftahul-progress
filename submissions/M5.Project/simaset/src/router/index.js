@@ -51,14 +51,14 @@ const routes = [
     meta: { roles: SEMUA_ROLE }
   },
   {
-    // Riwayat peminjaman diakses Superadmin, Admin 2 (admin_pinjam), dan Staff
+    // Riwayat peminjaman diakses Superadmin, Admin 2 (kelola), Admin 1 (read-only audit aset), dan Staff
     path: '/riwayat',
     name: 'riwayat',
     component: RiwayatPeminjamanView,
-    meta: { roles: ['superadmin', 'admin_pinjam', 'admin', 'staff'] }
+    meta: { roles: ['superadmin', 'admin_aset', 'admin_pinjam', 'admin', 'staff'] }
   },
   {
-    // Halaman profil & histori barang yang dipinjam oleh akun yang sedang login
+    // Halaman profil & histori barang yang dipinjam oleh akun yang sedang login (semua role)
     path: '/profil',
     name: 'profil-saya',
     component: ProfilKaryawanView,
@@ -118,8 +118,8 @@ router.beforeEach((to, from, next) => {
     return next('/')
   }
 
-  // Batasi Staff agar tidak bisa membuka detail profil karyawan lain lewat URL langsung
-  if (to.name === 'profil-karyawan' && roleAktif === 'staff') {
+  // Batasi Staff & Admin Aset agar tidak membuka detail profil karyawan lain lewat URL langsung
+  if (to.name === 'profil-karyawan' && ['staff', 'admin_aset'].includes(roleAktif)) {
     const kodeParam = String(to.params.kode || '').trim().toUpperCase()
     const kodeUser = String(user.kode || '').trim().toUpperCase()
     if (kodeParam !== kodeUser) {

@@ -44,7 +44,7 @@
         >
           <span>Daftar Aset</span>
           <span
-            v-if="asetStore.totalNotifKondisi > 0"
+            v-if="!isAdminPeminjaman && asetStore.totalNotifKondisi > 0"
             :class="[
               'sidebar-notif-badge',
               asetStore.asetMaintenance.length > 0
@@ -56,15 +56,25 @@
             {{ asetStore.totalNotifKondisi }}
           </span>
         </router-link>
-        <!-- Riwayat Peminjaman disembunyikan untuk Admin 1 (admin_aset) & Admin 3 (admin_karyawan) -->
+        <!-- Riwayat Peminjaman tampil untuk semua kecuali Admin 3 (admin_karyawan); Admin 1 bersifat read-only -->
         <router-link
-          v-if="userLogin.role !== 'admin_aset' && userLogin.role !== 'admin_karyawan'"
+          v-if="userLogin.role !== 'admin_karyawan'"
           to="/riwayat"
-          class="nav-item"
+          class="nav-item nav-item--with-badge"
           active-class="active"
           @click="sidebarTerbuka = false"
         >
-          Riwayat Peminjaman
+          <span>Riwayat Peminjaman</span>
+          <span
+            v-if="
+              (isAdminPeminjaman || userLogin.role === 'superadmin') &&
+              peminjamanTerlambat.length > 0
+            "
+            class="sidebar-notif-badge sidebar-notif-badge--danger"
+            :title="`${peminjamanTerlambat.length} peminjaman melewati estimasi kembali`"
+          >
+            {{ peminjamanTerlambat.length }}
+          </span>
         </router-link>
         <!-- Menu Data Karyawan khusus untuk Superadmin & Admin 3 (admin_karyawan) -->
         <router-link
@@ -76,13 +86,8 @@
         >
           Data Karyawan
         </router-link>
-        <!-- Menu Profil & Histori Saya untuk Karyawan (staff), Admin 2 (admin_pinjam), dan Admin 3 (admin_karyawan) -->
+        <!-- Menu Profil & Histori Saya tampil untuk semua role karena setiap user juga bisa meminjam aset -->
         <router-link
-          v-if="
-            userLogin.role === 'staff' ||
-            userLogin.role === 'admin_pinjam' ||
-            userLogin.role === 'admin_karyawan'
-          "
           to="/profil"
           class="nav-item"
           active-class="active"
@@ -128,17 +133,13 @@
         </div>
 
         <div class="topbar-right">
-          <!-- Lonceng Notifikasi Kondisi Barang Rusak & Maintenance -->
+          <!-- Lonceng Notifikasi Dinamis Sesuai Role -->
           <div ref="notifWrapperRef" class="notif-wrapper">
             <button
               type="button"
               class="notif-bell-btn"
-              :title="
-                asetStore.totalNotifKondisi > 0
-                  ? `${asetStore.totalNotifKondisi} aset rusak / maintenance`
-                  : 'Semua kondisi aset baik'
-              "
-              aria-label="Notifikasi kondisi aset"
+              :title="tooltipNotifTopbar"
+              aria-label="Notifikasi"
               @click.stop="toggleDropdownNotif"
             >
               <svg
@@ -155,35 +156,56 @@
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
               </svg>
               <span
-                v-if="asetStore.totalNotifKondisi > 0"
+                v-if="totalNotifTopbar > 0"
                 :class="[
                   'notif-badge-count',
-                  asetStore.asetMaintenance.length > 0
+                  adaNotifBahayaTopbar
                     ? 'notif-badge-count--danger'
                     : 'notif-badge-count--warning'
                 ]"
               >
-                {{ asetStore.totalNotifKondisi }}
+                {{ totalNotifTopbar }}
               </span>
             </button>
 
-            <!-- Dropdown Daftar Notifikasi Kondisi Aset -->
+            <!-- Dropdown Daftar Notifikasi -->
             <div v-if="dropdownNotifTerbuka" class="notif-dropdown" @click.stop>
               <div class="notif-dropdown-header">
-                <span class="notif-dropdown-title">Notifikasi Kondisi Aset</span>
+                <span class="notif-dropdown-title">{{ judulDropdownNotif }}</span>
                 <span class="notif-dropdown-sub">
-                  {{ asetStore.totalNotifKondisi }} perlu perhatian
+                  {{ totalNotifTopbar }} perlu perhatian
                 </span>
               </div>
 
-              <div v-if="asetStore.asetBermasalah.length === 0" class="notif-empty">
-                Semua aset dalam kondisi baik dan siap digunakan.
+              <div v-if="totalNotifTopbar === 0" class="notif-empty">
+                {{ pesanKosongNotif }}
               </div>
 
               <div v-else class="notif-list">
+                <!-- Item 1: Peminjaman Melewati Estimasi Kembali (Untuk Admin 2, Superadmin, & Staff terkait) -->
                 <button
-                  v-for="item in asetStore.asetBermasalah"
-                  :key="item.id"
+                  v-for="pinjam in notifTerlambatTampil"
+                  :key="`late-${pinjam.id}`"
+                  type="button"
+                  class="notif-item"
+                  @click="bukaAsetBermasalah(pinjam.kodeAset)"
+                >
+                  <div class="notif-item-top">
+                    <span class="notif-item-code">{{ pinjam.kodeAset }}</span>
+                    <span class="notif-item-pill notif-item-pill--danger">
+                      • Melewati Estimasi
+                    </span>
+                  </div>
+                  <div class="notif-item-name">{{ pinjam.namaAset }}</div>
+                  <div class="notif-item-meta">
+                    Peminjam: {{ pinjam.namaPeminjam }} &bull; Batas: {{ formatTanggal(pinjam.estimasiKembali) }}
+                  </div>
+                </button>
+
+                <!-- Item 2: Kondisi Aset Rusak / Maintenance (Untuk Superadmin, Admin Aset, & Admin Karyawan) -->
+                <button
+                  v-for="item in notifKondisiTampil"
+                  :key="`cond-${item.id}`"
                   type="button"
                   class="notif-item"
                   @click="bukaAsetBermasalah(item.id)"
@@ -208,13 +230,13 @@
                 </button>
               </div>
 
-              <div v-if="asetStore.asetBermasalah.length > 0" class="notif-dropdown-footer">
+              <div v-if="totalNotifTopbar > 0" class="notif-dropdown-footer">
                 <button
                   type="button"
                   class="notif-footer-link"
-                  @click="lihatSemuaBermasalah"
+                  @click="lihatSemuaNotif"
                 >
-                  Lihat di Daftar Aset -&gt;
+                  {{ labelFooterNotif }}
                 </button>
               </div>
             </div>
@@ -250,25 +272,28 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
+import { usePeminjamanStore, ambilTanggalHariIniLokal } from '../stores/peminjamanStore'
 import { useAuth } from '../composables/useAuth'
+import { useFormat } from '../composables/useFormat'
 import DsButton from '../components/Ds/DsButton.vue'
 
-// Inisialisasi route aktif, router, store aset, composable auth, dan state drawer/dropdown
+// 1. Inisialisasi route aktif, router, store aset & peminjaman, composable auth, dan state drawer/dropdown
 const route = useRoute()
 const router = useRouter()
 const asetStore = useAsetStore()
+const peminjamanStore = usePeminjamanStore()
 const { bisaKelolaKaryawan } = useAuth()
+const { formatTanggal } = useFormat()
 const sidebarTerbuka = ref(false)
 const dropdownNotifTerbuka = ref(false)
 const notifWrapperRef = ref(null)
 const versiUser = ref(0)
 
-// Dengarkan event pembaruan profil dari DataKaryawanView agar Topbar & Sidebar langsung ter-update
+// 2. Listener pembaruan profil user & klik di luar dropdown notifikasi
 function segarkanDataUser() {
   versiUser.value++
 }
 
-// Tutup dropdown notifikasi jika user mengklik area di luar lonceng
 function handleKlikLuarNotif(event) {
   if (!dropdownNotifTerbuka.value) return
   if (notifWrapperRef.value && !notifWrapperRef.value.contains(event.target)) {
@@ -278,6 +303,7 @@ function handleKlikLuarNotif(event) {
 
 onMounted(() => {
   asetStore.muatAset()
+  peminjamanStore.muatPeminjaman()
   window.addEventListener('simaset-user-updated', segarkanDataUser)
   document.addEventListener('click', handleKlikLuarNotif)
 })
@@ -287,7 +313,6 @@ onUnmounted(() => {
   document.removeEventListener('click', handleKlikLuarNotif)
 })
 
-// Otomatis tutup drawer sidebar & dropdown notifikasi setiap kali rute halaman berpindah
 watch(
   () => route.path,
   () => {
@@ -296,26 +321,7 @@ watch(
   }
 )
 
-function toggleDropdownNotif() {
-  dropdownNotifTerbuka.value = !dropdownNotifTerbuka.value
-}
-
-function bukaAsetBermasalah(idAset) {
-  dropdownNotifTerbuka.value = false
-  router.push(`/aset/${idAset}`)
-}
-
-function lihatSemuaBermasalah() {
-  dropdownNotifTerbuka.value = false
-  const statusFilter =
-    asetStore.asetMaintenance.length > 0 ? 'Perbaikan' : 'Rusak Ringan'
-  router.push({
-    path: '/aset',
-    query: { status: statusFilter }
-  })
-}
-
-// Ambil data akun yang sedang login dari sessionStorage secara reaktif
+// 3. Ambil data akun yang sedang login dari sessionStorage secara reaktif
 const userLogin = computed(() => {
   void versiUser.value
   const data = sessionStorage.getItem('simaset_user')
@@ -331,12 +337,119 @@ const userLogin = computed(() => {
 
 const isAdminPeminjaman = computed(() => userLogin.value.role === 'admin_pinjam')
 
-// Ambil huruf depan nama user sebagai inisial lingkaran avatar
 const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
 })
 
-// Petakan nama route aktif menjadi judul utama yang tampil di Topbar
+// 4. Filter notifikasi keterlambatan & kondisi aset sesuai role yang sedang login
+const peminjamanTerlambat = computed(() => {
+  const hariIni = ambilTanggalHariIniLokal()
+  return peminjamanStore.daftarPeminjaman.filter(
+    (item) =>
+      item.status === 'Dipinjamkan' &&
+      item.estimasiKembali &&
+      item.estimasiKembali !== '-' &&
+      item.estimasiKembali < hariIni
+  )
+})
+
+const notifTerlambatTampil = computed(() => {
+  const role = userLogin.value.role
+  if (role === 'admin_pinjam' || role === 'superadmin') {
+    return peminjamanTerlambat.value
+  }
+  if (role === 'staff') {
+    const namaUser = String(userLogin.value.nama || '').trim().toLowerCase()
+    const kodeUser = String(userLogin.value.kode || '').trim().toLowerCase()
+    return peminjamanTerlambat.value.filter((item) => {
+      const namaPeminjam = String(item.namaPeminjam || '').trim().toLowerCase()
+      const kodePeminjam = String(item.kodePeminjam || '').trim().toLowerCase()
+      return (kodeUser && kodePeminjam === kodeUser) || (namaUser && namaPeminjam === namaUser)
+    })
+  }
+  return []
+})
+
+const notifKondisiTampil = computed(() => {
+  const role = userLogin.value.role
+  if (role === 'superadmin' || role === 'admin_aset' || role === 'admin_karyawan') {
+    return asetStore.asetBermasalah
+  }
+  return []
+})
+
+const totalNotifTopbar = computed(
+  () => notifTerlambatTampil.value.length + notifKondisiTampil.value.length
+)
+
+const adaNotifBahayaTopbar = computed(
+  () =>
+    notifTerlambatTampil.value.length > 0 ||
+    notifKondisiTampil.value.some((item) => item.levelNotif === 'danger')
+)
+
+// 5. Label judul dropdown, pesan kosong, dan navigasi aksi notifikasi
+const judulDropdownNotif = computed(() => {
+  if (isAdminPeminjaman.value) return 'Notifikasi Batas Peminjaman'
+  if (userLogin.value.role === 'staff') return 'Notifikasi Peminjaman Saya'
+  if (userLogin.value.role === 'superadmin') return 'Notifikasi Sistem & Aset'
+  return 'Notifikasi Kondisi Aset'
+})
+
+const pesanKosongNotif = computed(() => {
+  if (isAdminPeminjaman.value) {
+    return 'Tidak ada peminjaman yang melewati batas estimasi kembali.'
+  }
+  if (userLogin.value.role === 'staff') {
+    return 'Tidak ada peminjaman Anda yang melewati batas waktu.'
+  }
+  return 'Semua aset dalam kondisi baik dan siap digunakan.'
+})
+
+const tooltipNotifTopbar = computed(() => {
+  if (totalNotifTopbar.value === 0) return pesanKosongNotif.value
+  return `${totalNotifTopbar.value} notifikasi perlu perhatian`
+})
+
+const labelFooterNotif = computed(() => {
+  if (isAdminPeminjaman.value || userLogin.value.role === 'staff') {
+    return 'Lihat Semua di Riwayat Peminjaman ->'
+  }
+  return 'Lihat di Daftar Aset ->'
+})
+
+function toggleDropdownNotif() {
+  dropdownNotifTerbuka.value = !dropdownNotifTerbuka.value
+}
+
+function bukaAsetBermasalah(idAset) {
+  dropdownNotifTerbuka.value = false
+  router.push(`/aset/${idAset}`)
+}
+
+function lihatSemuaNotif() {
+  dropdownNotifTerbuka.value = false
+  if (isAdminPeminjaman.value) {
+    router.push('/riwayat')
+    return
+  }
+  if (userLogin.value.role === 'staff') {
+    router.push('/profil')
+    return
+  }
+  if (notifKondisiTampil.value.length > 0) {
+    const statusFilter =
+      asetStore.asetMaintenance.length > 0 ? 'Perbaikan' : 'Rusak Ringan'
+    router.push({
+      path: '/aset',
+      query: { status: statusFilter }
+    })
+  } else {
+    router.push('/riwayat')
+  }
+}
+
+// 6. Pemetaan judul halaman, breadcrumb Topbar, dan logout
 const namaHalaman = computed(() => {
   const mapJudul = {
     dashboard: isAdminPeminjaman.value ? 'Modul Peminjaman' : 'Dashboard',
@@ -352,7 +465,6 @@ const namaHalaman = computed(() => {
   return mapJudul[route.name] || 'Portal Utama'
 })
 
-// Petakan jalur breadcrumb di atas judul Topbar (khusus sub-halaman menampilkan induknya)
 const breadcrumbHalaman = computed(() => {
   const mapBreadcrumb = {
     dashboard: isAdminPeminjaman.value ? 'Modul Peminjaman' : 'Dashboard',
@@ -370,7 +482,6 @@ const breadcrumbHalaman = computed(() => {
   return mapBreadcrumb[route.name] || namaHalaman.value
 })
 
-// Hapus sesi user dari sessionStorage dan arahkan kembali ke halaman login
 function handleLogout() {
   sidebarTerbuka.value = false
   dropdownNotifTerbuka.value = false

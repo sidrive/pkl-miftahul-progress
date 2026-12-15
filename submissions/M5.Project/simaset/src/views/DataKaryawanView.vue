@@ -92,7 +92,7 @@
                     <button
                       type="button"
                       class="action-link action-link--secondary"
-                      @click="router.push(`/karyawan/${item.kode}`)"
+                      @click="bukaHistoriKaryawan(item.kode)"
                     >
                       Histori
                       <span
@@ -167,11 +167,7 @@
         </div>
 
         <p v-if="kunciDropdownRole" class="role-lock-hint">
-          {{
-            sedangEditAkunSendiri
-              ? 'Hak akses (Role) akun yang sedang dipakai login tidak dapat diubah sendiri untuk mencegah kehilangan akses.'
-              : 'Akun Superadmin hanya dapat diubah hak aksesnya oleh sesama Superadmin.'
-          }}
+          {{ pesanKunciRole }}
         </p>
 
         <DsInput
@@ -199,14 +195,28 @@
             type="password"
             placeholder="Ketik sandi baru (min. 6 karakter)..."
           />
-          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px;">
             <DsButton type="button" variant="warning" size="small" @click="resetPasswordKaryawan">
               Reset Sandi (123456)
             </DsButton>
-            <DsButton type="button" variant="danger" size="small" @click="hapusKaryawan">
+            <DsButton
+              type="button"
+              variant="danger"
+              size="small"
+              :disabled="adalahAdminTerakhirRoleIni"
+              :title="
+                adalahAdminTerakhirRoleIni
+                  ? `Minimal harus ada 1 akun ${labelRoleTampil(roleAsliEdit)} aktif`
+                  : 'Hapus karyawan ini'
+              "
+              @click="hapusKaryawan"
+            >
               Hapus Karyawan
             </DsButton>
           </div>
+          <p v-if="adalahAdminTerakhirRoleIni" class="delete-lock-hint">
+            Akun ini adalah satu-satunya <strong>{{ labelRoleTampil(roleAsliEdit) }}</strong> yang aktif (1 orang). Tambahkan karyawan baru dengan role ini terlebih dahulu jika ingin menghapus atau mengganti rolenya.
+          </p>
         </div>
 
         <div class="form-actions">
@@ -220,7 +230,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuth, labelRoleTampil } from '../composables/useAuth'
 import { useKaryawan } from '../composables/useKaryawan'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
@@ -231,13 +241,16 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Ambil router, composable auth & karyawan, serta store peminjaman
+// 1. Ambil route, router, composable auth & karyawan, serta store peminjaman
+const route = useRoute()
 const router = useRouter()
 const { userAktif, roleAktif, bisaKelolaKaryawan } = useAuth()
 const {
   daftarKaryawan,
   daftarDivisiUnik,
   muatKaryawan,
+  isRoleAdminWajibAda,
+  hitungJumlahRole,
   buatKodeOtomatis,
   tambahKaryawan,
   ubahKaryawan,
@@ -245,13 +258,14 @@ const {
 } = useKaryawan()
 const peminjamanStore = usePeminjamanStore()
 
-// 2. State untuk loading, pencarian, filter divisi, dan paginasi tabel
+// 2. State untuk loading, pencarian, filter divisi, dan paginasi tabel (dipulihkan dari URL query)
 const isLoading = ref(true)
 const isFiltering = ref(false)
-const kataKunci = ref('')
-const filterDivisi = ref('Semua')
+const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const filterDivisi = ref(typeof route.query.divisi === 'string' ? route.query.divisi : 'Semua')
 const karyawanTersaring = ref([])
-const halamanAktif = ref(1)
+const halamanAwalQuery = Number(route.query.page)
+const halamanAktif = ref(Number.isInteger(halamanAwalQuery) && halamanAwalQuery > 0 ? halamanAwalQuery : 1)
 const itemPerHalaman = 5
 
 const adaFilterAktif = computed(
@@ -262,7 +276,27 @@ function jumlahPinjamAktif(karyawan) {
   return peminjamanStore.peminjamanAktifByKaryawan(karyawan.kode, karyawan.nama).length
 }
 
-// 3. State untuk kontrol modal (mode tambah/edit, pesan error/sukses, dan input khusus)
+function susunQueryHalaman() {
+  const query = {}
+  if (halamanAktif.value > 1) query.page = String(halamanAktif.value)
+  if (kataKunci.value.trim()) query.q = kataKunci.value.trim()
+  if (filterDivisi.value !== 'Semua') query.divisi = filterDivisi.value
+  return query
+}
+
+function bukaHistoriKaryawan(kodeKaryawan) {
+  router.push({
+    path: `/karyawan/${kodeKaryawan}`,
+    query: susunQueryHalaman()
+  })
+}
+
+watch(halamanAktif, () => {
+  if (isLoading.value) return
+  router.replace({ query: susunQueryHalaman() })
+})
+
+// 3. State untuk kontrol modal (mode tambah/edit, proteksi role minimal 1 orang, & input khusus)
 const modalTerbuka = ref(false)
 const modeEdit = ref(false)
 const kodeAsliEdit = ref('')
@@ -279,14 +313,35 @@ const sedangEditAkunSendiri = computed(() => {
   return Boolean(userAktif.value && userAktif.value.kode === kodeAsliEdit.value)
 })
 
-// Kunci dropdown role jika edit akun sendiri atau jika Admin 3 mengedit akun Superadmin
+// Deteksi apakah akun yang diedit merupakan satu-satunya pemegang role admin tersebut
+const adalahAdminTerakhirRoleIni = computed(() => {
+  if (!modeEdit.value) return false
+  const roleTarget = String(roleAsliEdit.value || 'staff').toLowerCase()
+  return isRoleAdminWajibAda(roleTarget) && hitungJumlahRole(roleTarget) <= 1
+})
+
+// Kunci dropdown role jika edit akun sendiri, edit Superadmin oleh non-Superadmin, atau admin terakhir
 const kunciDropdownRole = computed(() => {
   if (!modeEdit.value) return false
   if (sedangEditAkunSendiri.value) return true
   if (roleAktif.value !== 'superadmin' && String(roleAsliEdit.value).toLowerCase() === 'superadmin') {
     return true
   }
+  if (adalahAdminTerakhirRoleIni.value) return true
   return false
+})
+
+const pesanKunciRole = computed(() => {
+  if (sedangEditAkunSendiri.value) {
+    return 'Hak akses (Role) akun yang sedang dipakai login tidak dapat diubah sendiri untuk mencegah kehilangan akses.'
+  }
+  if (roleAktif.value !== 'superadmin' && String(roleAsliEdit.value).toLowerCase() === 'superadmin') {
+    return 'Akun Superadmin hanya dapat diubah hak aksesnya oleh sesama Superadmin.'
+  }
+  if (adalahAdminTerakhirRoleIni.value) {
+    return `Hak akses (Role) dikunci karena saat ini hanya ada 1 akun ${labelRoleTampil(roleAsliEdit.value)} yang aktif.`
+  }
+  return ''
 })
 
 // 4. State objek form yang dipakai ulang antara mode Tambah dan Edit
@@ -316,8 +371,8 @@ const opsiRoleTersedia = computed(() => {
   return opsiRole.filter((item) => item.value !== 'superadmin')
 })
 
-// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, role, dan dropdown divisi
-function jalankanFilter() {
+// 6. Fungsi menyaring data (pertahankanHalaman = true agar setelah simpan Edit tetap di halaman asal)
+function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   karyawanTersaring.value = daftarKaryawan.value.filter((item) => {
     const emailItem = (item.email || `${item.kode.toLowerCase()}@simaset.id`).toLowerCase()
@@ -332,7 +387,16 @@ function jalankanFilter() {
     const cocokDivisi = filterDivisi.value === 'Semua' || item.divisi === filterDivisi.value
     return cocokCari && cocokDivisi
   })
-  halamanAktif.value = 1
+
+  if (pertahankanHalaman) {
+    const totalHalaman = Math.max(1, Math.ceil(karyawanTersaring.value.length / itemPerHalaman))
+    if (halamanAktif.value > totalHalaman) {
+      halamanAktif.value = totalHalaman
+    }
+  } else {
+    halamanAktif.value = 1
+  }
+  router.replace({ query: susunQueryHalaman() })
 }
 
 // 7. Fungsi reset filter untuk tombol di Empty State & tombol reset khusus HP
@@ -341,12 +405,12 @@ function resetFilter() {
   filterDivisi.value = 'Semua'
 }
 
-// 8. Muat data saat halaman pertama kali dibuka
+// 8. Muat data saat halaman pertama kali dibuka sambil memulihkan halaman aktif dari URL
 onMounted(() => {
   setTimeout(() => {
     muatKaryawan()
     peminjamanStore.muatPeminjaman()
-    jalankanFilter()
+    jalankanFilter(true)
     isLoading.value = false
   }, 500)
 })
@@ -357,7 +421,7 @@ watch([kataKunci, filterDivisi], () => {
   isFiltering.value = true
   clearTimeout(timerFilter)
   timerFilter = setTimeout(() => {
-    jalankanFilter()
+    jalankanFilter(false)
     isFiltering.value = false
   }, 300)
 })
@@ -512,7 +576,12 @@ function simpanKaryawan() {
     const karyawanLama = daftarKaryawan.value.find((k) => k.kode === kodeAsliEdit.value)
     const namaLama = karyawanLama ? karyawanLama.nama : form.nama
 
-    ubahKaryawan(kodeAsliEdit.value, form)
+    const hasilUbah = ubahKaryawan(kodeAsliEdit.value, form)
+    if (!hasilUbah.sukses) {
+      errorModal.value = hasilUbah.pesan
+      return
+    }
+
     peminjamanStore.sinkronkanKaryawan({
       kode: form.kode,
       namaLama,
@@ -535,11 +604,14 @@ function simpanKaryawan() {
       )
       window.dispatchEvent(new Event('simaset-user-updated'))
     }
+    jalankanFilter(true)
   } else {
     tambahKaryawan(form)
+    jalankanFilter(true)
+    const totalHalamanBaru = Math.max(1, Math.ceil(karyawanTersaring.value.length / itemPerHalaman))
+    halamanAktif.value = totalHalamanBaru
   }
 
-  jalankanFilter()
   modalTerbuka.value = false
 }
 
@@ -551,7 +623,7 @@ function resetPasswordKaryawan() {
   suksesModal.value = `Password ${form.nama} siap direset ke "123456". Klik "Simpan Data" untuk menerapkan.`
 }
 
-// 17. Hapus karyawan dengan proteksi akun login, hierarki Superadmin, & peminjaman aktif
+// 17. Hapus karyawan dengan proteksi akun login, hierarki Superadmin, minimal 1 admin per role, & peminjaman aktif
 function hapusKaryawan() {
   if (sedangEditAkunSendiri.value) {
     errorModal.value = 'Akun yang sedang dipakai login tidak dapat dihapus!'
@@ -560,6 +632,11 @@ function hapusKaryawan() {
 
   if (roleAktif.value !== 'superadmin' && String(roleAsliEdit.value).toLowerCase() === 'superadmin') {
     errorModal.value = 'Akun Superadmin tidak dapat dihapus oleh Admin Karyawan!'
+    return
+  }
+
+  if (adalahAdminTerakhirRoleIni.value) {
+    errorModal.value = `Tidak dapat menghapus ${form.nama} karena merupakan satu-satunya akun ${labelRoleTampil(roleAsliEdit.value)} yang aktif.`
     return
   }
 
@@ -573,8 +650,14 @@ function hapusKaryawan() {
   }
 
   if (!confirm(`Yakin ingin menghapus karyawan ${form.nama} (${form.kode})?`)) return
-  hapusKaryawanByKode(kodeAsliEdit.value)
-  jalankanFilter()
+
+  const hasilHapus = hapusKaryawanByKode(kodeAsliEdit.value)
+  if (!hasilHapus.sukses) {
+    errorModal.value = hasilHapus.pesan
+    return
+  }
+
+  jalankanFilter(true)
   modalTerbuka.value = false
 }
 </script>
@@ -628,6 +711,17 @@ function hapusKaryawan() {
   border-radius: 8px;
   padding: 8px 12px;
   line-height: 1.45;
+}
+
+.delete-lock-hint {
+  margin: 10px 0 0 0;
+  font-size: 0.76rem;
+  color: #991b1b;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 7px 10px;
+  line-height: 1.4;
 }
 
 .filter-select-row {

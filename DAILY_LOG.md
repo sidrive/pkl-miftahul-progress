@@ -3363,7 +3363,7 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 <!-- ENTRY START -->
 
 ### Task: M5.W4.T2.4
-- **Status:** ---
+- **Status:** done
 - **Capaian:** saya udah buat file unit test untuk pengerjaan T2.4 ini di `src/stores/__tests__/peminjamanStore.test.js` tanpa ngubah kode asli `peminjamanStore.js` sama sekali. saya milih nguji fungsi `catatPeminjaman()` dan `kembalikanAset()` karna dua fungsi ini paling krusial dan berisiko kalau ada bug, soalnya selain nyatat transaksi peminjaman/pengembalian di `peminjamanStore`, dia juga harus sinkron ngubah status aset terkait di `asetStore` (pas `AST-001` dipinjam statusnya di `asetStore` ikut berubah dari `Tersedia` jadi `Dipinjam`, dan pas `PJM-003` / `AST-002` dikembalikan statusnya di `asetStore` otomatis balik jadi `Tersedia`). jadi pas dijalanin pakai `npm run test`, hasilnya semua lulus (`3 test files passed`, total `7 tests passed`).
 - **Kesulitan:** ---
 <!-- ENTRY END -->
@@ -3439,4 +3439,65 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - code tiap barang bisa di scan, karyawan ada qrcode juga.
   - pakai database
 - **Kesulitan:** ---
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-15
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T
+- **Status:** done
+- **Capaian:** melanjutkan revisi dan tambahan untuk aplikasi `simaset` dari tanggal 12 Desember 2026, update aplikasi `simaset`:
+  - [x] Tambahan pemisahan tugas dan penyederhanaan tampilan tiap role admin: Admin 1 (`admin_aset`), Admin 2 (`admin_pinjam`), dan Admin 3 (`admin_karyawan`), termasuk buka akses lihat (*read-only*) halaman Riwayat Peminjaman buat `admin_aset` biar tombol `Lihat Semua ->` di dashboard-nya jalan normal dan tidak ada tombol catat/kembalikan.
+  - [x] Histori profil karyawan (daftar barang yang dipinjam), penambahan menu **Profil & Histori Saya** (`/profil`) buat semua role di sidebar (karena admin juga karyawan yang bisa minjam aset), serta perbaikan posisi scroll topbar dan sinkronisasi data.
+  - [x] Limit jumlah peminjaman karyawan (maksimal 2 aset aktif bersamaan) dengan validasi di `peminjamanStore.js` (`BATAS_MAKSIMAL_PINJAM = 2` & `cekKuotaKaryawan`), strict autocomplete + auto-fill karyawan terdaftar secara seragam di `DetailAsetView.vue`, `RiwayatPeminjamanView.vue`, dan `ModulPeminjamanAdmin.vue`, indikator kuota (`0/2 aktif`, `Penuh 2/2`), penguncian tombol simpan saat kuota penuh, penyejajaran kolom input nama peminjam & divisi, serta info sisa kuota di `ProfilKaryawanView.vue`.
+  - [x] Dashboard khusus Admin Peminjaman (`admin_pinjam`) menjadi 1 modul terpadu melalui `ModulPeminjamanAdmin.vue` (Pusat Layanan Peminjaman Aset dengan deteksi keterlambatan berbasis tanggal lokal WIB, 4 kartu statistik sirkulasi, daftar barang dipinjam dengan tombol cepat Kembalikan, daftar aset tersedia dengan tombol cepat Pinjamkan, serta tombol kalender responsif di mobile), integrasi di `DashboardView.vue`, dan penyesuaian menu/topbar menjadi `Modul Peminjaman` di `AppLayout.vue`.
+  - [x] Notifikasi kondisi barang rusak / maintenance dan peminjaman melewati batas estimasi kembali (banner peringatan, badge sidebar, dan lonceng topbar dinamis per role yang mengarah langsung ke halaman detail aset terkait).
+  - [x] Pinjam QrCode `(perlu klarifikasi ke mentor)`
+  - [ ] Code tiap barang bisa di-scan dan karyawan memiliki QR code.
+  - [ ] Migrasi penyimpanan dari `localStorage` ke database.
+  - [x] Polish dan update pada halaman dan paginasi, waktu klik tombol kembali dia kembali ke halaman terakhir dimana dia berada.
+- **Kesulitan:** Di awal update pembagian role, menu Riwayat Peminjaman sempat disembunyikan dari `admin_aset` padahal di dashboard-nya ada tombol `Lihat Semua ->` ke riwayat, dan menu `Profil & Histori Saya` belum tampil di semua role admin. Selain itu label input nama peminjam yang kepanjangan sempat turun baris sehingga tidak sejajar dengan kolom divisi, dan validasi di `RiwayatPeminjamanView.vue` masih bisa diketik manual. Sekarang semuanya udah saya samakan dan rapikan.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T1
+- **Status:** done
+- **Capaian:** saya udah membuat aturan batas maksimal peminjaman aktif per karyawan sebanyak **2 aset** di `peminjamanStore.js` (`BATAS_MAKSIMAL_PINJAM = 2` & fungsi `cekKuotaKaryawan`).
+  - **Alasan memilih limit 2 aset:** Jadi pada operasional kantor standar, satu karyawan umumnya membutuhkan maksimal 1 perangkat utama (misalnya laptop) dan 1 perangkat pendukung (misalnya proyektor, kamera, atau monitor tambahan). Pembatasan 2 aset aktif mencegah penumpukan barang di satu orang agar stok aset tetap merata dan mudah dilacak tanggung jawabnya.
+  - **Skenario & edge case yang diuji:**
+    - [x] Karyawan dengan status `0/2 aktif` dan `1/2 aktif` berhasil meminjam aset dan kuota otomatis bertambah.
+    - [x] Karyawan yang sudah meminjam `2/2` aset muncul banner merah peringatan dan tombol **Simpan Peminjaman** otomatis terkunci (`disabled`).
+    - [x] Input peminjam menggunakan *strict autocomplete + auto-fill* dari data karyawan terdaftar secara seragam di `DetailAsetView.vue`, `RiwayatPeminjamanView.vue`, dan `ModulPeminjamanAdmin.vue` (mengetik nama tidak terdaftar atau spasi berlebih tidak bisa disimpan sehingga kuota tidak bisa diakali).
+    - [x] Setelah 1 aset dikembalikan, kuota kembali menjadi `1/2` dan karyawan bisa meminjam lagi.
+- **Kesulitan:** pada pengerjaan update aplikasi saya mengalami bentrok logika pengecekan kuota waktu input peminjam masih bisa diketik manual bebas—kalau ada karyawan dengan nama yang mirip, typo, atau spasi ganda, sistem jadi bingung menghitung jumlah pinjaman aktifnya dan limit 2 aset bisa lolos. jadi saya perbaiki dengan menerapkan validasi *strict autocomplete* dan *auto-fill* dari master data karyawan terdaftar (otomatis mengisi kode karyawan dan divisi saat dipilih, serta mengunci tombol simpan kalau nama belum dipilih dari saran daftar karyawan).
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T2
+- **Status:** done
+- **Capaian:** saya udah buat modul/tampilan dashboard khusus untuk **Admin Peminjaman (`admin_pinjam`)** melalui komponen terpadu `ModulPeminjamanAdmin.vue` yang dirender di `DashboardView.vue` saat role `admin_pinjam` login, serta memperbarui label menu sidebar & judul topbar menjadi **Modul Peminjaman** di `AppLayout.vue`.
+  - **Fitur & polish yang dikerjakan:**
+    - [x] Menampilkan 4 kartu statistik sirkulasi peminjaman (Sedang Dipinjam, Aset Siap Dipinjam, Melewati Estimasi, Selesai Dikembalikan).
+    - [x] Menampilkan tabel daftar aset yang sedang dipinjam beserta tombol aksi cepat **Kembalikan** dan daftar aset tersedia beserta tombol cepat **Pinjamkan**, dengan proporsi kolom yang dirapikan agar tombol aksi tidak terpotong.
+    - [x] Menambahkan banner peringatan dan lonceng notifikasi di Topbar dinamis sesuai role (menampilkan daftar peminjaman melewati estimasi kembali untuk `admin_pinjam` & `superadmin` berbasis tanggal lokal WIB) yang dapat diklik langsung menuju halaman detail aset terkait (`/aset/:kodeAset`).
+    - [x] Memperbaiki tombol ikon kalender eksplisit pada input tanggal pinjam/estimasi kembali, menyinkronkan navigasi tombol kembali di `ProfilKaryawanView.vue` sesuai asal halaman (`Modul Peminjaman` vs `Riwayat Peminjaman`), serta menyesuaikan layout form & tabel agar responsif di layar mobile (~400px).
+  - **Skenario & edge case yang diuji:**
+    - [x] Login sebagai `admin_pinjam` menampilkan Modul Peminjaman, sedangkan login sebagai `admin_aset`, `admin_karyawan`, `superadmin`, dan `staff` tetap menampilkan dashboard dan notifikasi yang sesuai hak aksesnya.
+    - [x] Klik lonceng notifikasi maupun tombol barang di banner keterlambatan langsung mengarahkan ke halaman detail aset terkait (`/aset/:kodeAset`).
+    - [x] Pengembalian aset dengan kondisi *Rusak Berat* otomatis mengubah status aset menjadi *Perbaikan* dan mencatat log *Maintenance* secara terpusat di store tanpa duplikasi.
+    - [x] Tampilan diuji pada lebar layar HP (~375px–400px): drawer sidebar, kartu statistik 2 kolom, tabel responsif, dan form input tanggal bertumpuk 1 kolom tanpa terpotong.
+- **Kesulitan:** di awal pengerjaan, tampilan utama untuk `admin_pinjam` masih menyatu dan sama dengan dashboard aset biasa, lalu beberapa logika penyimpanan serta pengecekan tanggal keterlambatan sempat terpisah di komponen (belum terpusat di store) dan tombol kalender/tampilan mobile di modal peminjaman sempat terpotong. Sekarang udah saya pisah menjadi 1 modul khusus (`ModulPeminjamanAdmin.vue`) dengan tampilan yang berbeda dan fokus ke sirkulasi peminjaman, serta udah dilakukan *polish pass* pada notifikasi lonceng Topbar, navigasi asal halaman, dan lebar kolom tabel.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T2.1
+- **Status:** done
+- **Capaian:** saya udah konfirmasi langsung ke mentor soal poin revisi `"pinjam aircode"` yang sempat bikin bingung di log sebelumnya. dari jawaban mentor (*"Iya bener yg QR code itu, typo sepertinya mas"*), kata `"aircode"` itu cuma salah ketik (typo) dari **QR Code**. jadi maksud alurnya nanti bukan fitur terpisah yang aneh, melainkan fitur peminjaman lewat scan **QR Code barang/aset** dan **QR Code karyawan** agar proses catat peminjaman lebih cepat tanpa perlu mengetik nama barang dan peminjam satu per satu (dan fiturnya masuk ke daftar backlog pengembangan berikutnya bersama migrasi ke database).
+- **Kesulitan:** awal awal saya bingung soal fitur ini karna istilah `"aircode"` belum jelas maksudnya. sesuai aturan di panduan baru, saya gak menebak nebak sendiri sebelum dikerjakan. soalnya baru dengan soal aircode, rupanya typo....
 <!-- ENTRY END -->

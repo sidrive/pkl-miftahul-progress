@@ -31,7 +31,7 @@
       {{ pesanSukses }}
     </div>
 
-    <!-- Banner Peringatan Jika Ada Peminjaman Melewati Estimasi Kembali -->
+    <!-- Banner Peringatan Jika Ada Peminjaman Melewati Estimasi Kembali (Klik Langsung ke Detail Aset) -->
     <div v-if="daftarTerlambat.length > 0" class="overdue-banner">
       <div class="overdue-banner-left">
         <div class="overdue-icon">!</div>
@@ -39,8 +39,17 @@
           <div class="overdue-title">
             Perhatian: {{ daftarTerlambat.length }} Peminjaman Melewati Estimasi Kembali
           </div>
-          <div class="overdue-desc">
-            {{ ringkasanTerlambatTeks }}
+          <div class="overdue-chip-list">
+            <button
+              v-for="item in daftarTerlambat"
+              :key="item.id"
+              type="button"
+              class="overdue-chip-btn"
+              :title="`Buka detail aset ${item.namaAset}`"
+              @click="router.push(`/aset/${item.kodeAset}`)"
+            >
+              {{ item.namaAset }} ({{ item.namaPeminjam }}) -&gt;
+            </button>
           </div>
         </div>
       </div>
@@ -120,13 +129,13 @@
             </thead>
             <tbody>
               <tr v-for="item in sedangDipinjamTersaring" :key="item.id">
-                <td>
+                <td class="col-aset-info">
                   <div class="font-semibold" style="color:#0f172a;">{{ item.namaAset }}</div>
-                  <div style="font-size:0.74rem; color:#94a3b8;">
-                    {{ item.kodeAset }} &bull; Pinjam: {{ formatTanggal(item.tglPinjam) }}
+                  <div style="font-size:0.73rem; color:#94a3b8;">
+                    {{ item.kodeAset }} &bull; {{ formatTanggal(item.tglPinjam) }}
                   </div>
                 </td>
-                <td>
+                <td class="col-peminjam-info">
                   <button
                     v-if="cariKodeKaryawan(item)"
                     type="button"
@@ -138,7 +147,7 @@
                   <div v-else class="font-semibold" style="color:#0f172a;">
                     {{ item.namaPeminjam }}
                   </div>
-                  <div style="font-size:0.74rem; color:#94a3b8;">{{ item.divisi }}</div>
+                  <div style="font-size:0.73rem; color:#94a3b8;">{{ item.divisi }}</div>
                 </td>
                 <td class="text-nowrap">
                   <span
@@ -303,7 +312,7 @@
             <div class="combo-input-box">
               <DsInput
                 v-model="formPinjam.namaPeminjam"
-                label="Nama Peminjam (Wajib Terdaftar)"
+                label="Nama Peminjam"
                 placeholder="Ketik nama / kode karyawan . . ."
                 @focus="bukaDropdownKaryawan"
                 @input="dropdownKaryawanTerbuka = true"
@@ -592,16 +601,6 @@ const daftarTerlambat = computed(() =>
   daftarSedangDipinjam.value.filter((item) => isTerlambat(item))
 )
 
-const ringkasanTerlambatTeks = computed(() => {
-  const daftar = daftarTerlambat.value
-  if (daftar.length === 0) return ''
-  const tampil = daftar
-    .slice(0, 3)
-    .map((item) => `${item.namaAset} (${item.namaPeminjam})`)
-  const sisa = daftar.length - tampil.length
-  return sisa > 0 ? `${tampil.join(', ')}, +${sisa} lainnya` : tampil.join(', ')
-})
-
 // 3. Pencarian di tabel peminjaman aktif & daftar aset siap dipinjam
 const cariAktif = ref('')
 const cariAsetSiap = ref('')
@@ -654,7 +653,7 @@ function bukaProfilKaryawan(item) {
   if (!kode) return
   router.push({
     path: `/karyawan/${kode}`,
-    query: { from: 'riwayat' }
+    query: { from: 'modul-pinjam' }
   })
 }
 
@@ -1020,7 +1019,7 @@ function simpanPengembalian() {
 
 .overdue-banner-left {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 
@@ -1036,6 +1035,7 @@ function simpanPengembalian() {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .overdue-title {
@@ -1043,9 +1043,29 @@ function simpanPengembalian() {
   font-weight: 700;
 }
 
-.overdue-desc {
-  font-size: 0.78rem;
-  margin-top: 2px;
+.overdue-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.overdue-chip-btn {
+  background-color: #ffffff;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.overdue-chip-btn:hover {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
 }
 
 .modul-stats-grid {
@@ -1056,7 +1076,7 @@ function simpanPengembalian() {
 
 .modul-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -1102,8 +1122,18 @@ function simpanPengembalian() {
 
 .modul-table th,
 .modul-table td {
-  padding: 11px 12px;
-  font-size: 0.81rem;
+  padding: 10px 10px;
+  font-size: 0.79rem;
+}
+
+.col-aset-info {
+  min-width: 130px;
+  max-width: 180px;
+}
+
+.col-peminjam-info {
+  min-width: 110px;
+  max-width: 150px;
 }
 
 .peminjam-link {
@@ -1125,7 +1155,7 @@ function simpanPengembalian() {
 .aksi-inline {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .btn-kembalikan-cepat {
@@ -1133,9 +1163,9 @@ function simpanPengembalian() {
   color: #15803d;
   border: 1px solid #bbf7d0;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 600;
-  padding: 4px 9px;
+  padding: 4px 8px;
   cursor: pointer;
 }
 
@@ -1472,7 +1502,7 @@ function simpanPengembalian() {
   color: #2563eb;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .modul-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
