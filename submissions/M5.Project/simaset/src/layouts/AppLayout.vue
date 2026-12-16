@@ -44,7 +44,7 @@
         >
           <span>Daftar Aset</span>
           <span
-            v-if="!isAdminPeminjaman && asetStore.totalNotifKondisi > 0"
+            v-if="tampilNotifKondisiAset && asetStore.totalNotifKondisi > 0"
             :class="[
               'sidebar-notif-badge',
               asetStore.asetMaintenance.length > 0
@@ -202,7 +202,7 @@
                   </div>
                 </button>
 
-                <!-- Item 2: Kondisi Aset Rusak / Maintenance (Untuk Superadmin, Admin Aset, & Admin Karyawan) -->
+                <!-- Item 2: Kondisi Aset Rusak / Maintenance (Khusus Superadmin & Admin Aset) -->
                 <button
                   v-for="item in notifKondisiTampil"
                   :key="`cond-${item.id}`"
@@ -336,6 +336,9 @@ const userLogin = computed(() => {
 })
 
 const isAdminPeminjaman = computed(() => userLogin.value.role === 'admin_pinjam')
+const tampilNotifKondisiAset = computed(() =>
+  ['superadmin', 'admin_aset'].includes(userLogin.value.role)
+)
 
 const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
@@ -371,8 +374,7 @@ const notifTerlambatTampil = computed(() => {
 })
 
 const notifKondisiTampil = computed(() => {
-  const role = userLogin.value.role
-  if (role === 'superadmin' || role === 'admin_aset' || role === 'admin_karyawan') {
+  if (tampilNotifKondisiAset.value) {
     return asetStore.asetBermasalah
   }
   return []
@@ -392,6 +394,7 @@ const adaNotifBahayaTopbar = computed(
 const judulDropdownNotif = computed(() => {
   if (isAdminPeminjaman.value) return 'Notifikasi Batas Peminjaman'
   if (userLogin.value.role === 'staff') return 'Notifikasi Peminjaman Saya'
+  if (userLogin.value.role === 'admin_karyawan') return 'Notifikasi Kepegawaian'
   if (userLogin.value.role === 'superadmin') return 'Notifikasi Sistem & Aset'
   return 'Notifikasi Kondisi Aset'
 })
@@ -402,6 +405,9 @@ const pesanKosongNotif = computed(() => {
   }
   if (userLogin.value.role === 'staff') {
     return 'Tidak ada peminjaman Anda yang melewati batas waktu.'
+  }
+  if (userLogin.value.role === 'admin_karyawan') {
+    return 'Tidak ada notifikasi baru saat ini.'
   }
   return 'Semua aset dalam kondisi baik dan siap digunakan.'
 })

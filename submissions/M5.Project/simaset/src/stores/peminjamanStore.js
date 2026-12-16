@@ -106,7 +106,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     () => daftarPeminjaman.value.filter((p) => p.status === 'Dikembalikan').length
   )
 
-  // 4. Helper riwayat per aset, peminjaman aktif per aset, & riwayat per karyawan
+  // 4. Helper riwayat per aset, peminjaman/maintenance aktif per aset, & riwayat per karyawan
   function riwayatPerAset(kodeAset) {
     const target = normalisasiTeks(kodeAset)
     return daftarPeminjaman.value.filter((p) => normalisasiTeks(p.kodeAset) === target)
@@ -117,6 +117,18 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return (
       daftarPeminjaman.value.find(
         (p) => normalisasiTeks(p.kodeAset) === target && p.status === 'Dipinjamkan'
+      ) || null
+    )
+  }
+
+  function maintenanceAktifByAset(kodeAset) {
+    const target = normalisasiTeks(kodeAset)
+    return (
+      daftarPeminjaman.value.find(
+        (p) =>
+          normalisasiTeks(p.kodeAset) === target &&
+          (p.status === 'Maintenance' || p.isMaintenance) &&
+          !p.tglKembali
       ) || null
     )
   }
@@ -244,7 +256,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
 
     if (!asetTarget || asetTarget.status !== 'Tersedia') {
-      return { sukses: false, pesan: 'Aset tidak tersedia untuk dipinjam.' }
+      return {
+        sukses: false,
+        pesan: 'Aset tidak tersedia untuk dipinjam (sedang dipinjam atau dalam perbaikan).'
+      }
     }
 
     const kodePeminjamBersih = String(payload.kodePeminjam || '').trim().toUpperCase()
@@ -355,6 +370,136 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true, statusAset: statusSetelahKembali, kondisiKembali: kondisiFinal }
   }
 
+  // 7. Action Perbaikan Aset (Khusus Admin Aset / Teknisi -> mulai perbaikan baru ATAU lengkapi estimasi & tindakan pada Maintenance aktif)
+  function mulaiPerbaikanAset(payload) {
+    asetStore.muatAset()
+    const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
+
+    if (!asetTarget) {
+      return { sukses: false, pesan: 'Data aset tidak ditemukan.' }
+    }
+    if (asetTarget.status === 'Dipinjam') {
+      return { sukses: false, pesan: 'Aset sedang dipinjam dan harus dikembalikan terlebih dahulu.' }
+    }
+
+    const tglMulai = payload.tglMulai || ambilTanggalHariIniLokal()
+    const estimasiSelesai = String(payload.estimasiSelesai || '').trim()
+    const catatanPerbaikan = String(payload.catatan || '').trim()
+    const targetKode = normalisasiTeks(asetTarget.id)
+
+    const indexLogAktif = daftarPeminjaman.value.findIndex(
+      (p) =>
+        normalisasiTeks(p.kodeAset) === targetKode &&
+        (p.status === 'Maintenance' || p.isMaintenance) &&
+        !p.tglKembali
+    )
+
+    if (indexLogAktif !== -1) {
+      const logLama = daftarPeminjaman.value[indexLogAktif]
+      daftarPeminjaman.value[indexLogAktif] = {
+        ...logLama,
+        tglPinjam: tglMulai,
+        estimasiKembali: estimasiSelesai || logLama.estimasiKembali || '-',
+        keperluan: catatanPerbaikan || logLama.keperluan,
+        isMaintenance: true,
+        status: 'Maintenance'
+      }
+    } else {
+      daftarPeminjaman.value.unshift({
+        id: `MNT-${Date.now()}`,
+        kodeAset: asetTarget.id,
+        namaAset: asetTarget.nama,
+        kodePeminjam: 'MAINTENANCE',
+        namaPeminjam: 'Tim Maintenance / IT',
+        divisi: 'Perbaikan Inventaris',
+        tglPinjam: tglMulai,
+        estimasiKembali: estimasiSelesai || '-',
+        tglKembali: '',
+        keperluan: catatanPerbaikan || 'Sedang dilakukan pengecekan dan perbaikan aset',
+        catatanKembali: '',
+        catatanPengembalian: '',
+        kondisiKembali: '',
+        isMaintenance: true,
+        status: 'Maintenance'
+      })
+    }
+
+    simpanKeStorage()
+
+    if (asetTarget.status !== 'Perbaikan') {
+      asetStore.ubahAset(asetTarget.id, {
+        ...asetTarget,
+        status: 'Perbaikan'
+      })
+    }
+
+    return { sukses: true }
+  }
+
+  // 8. Action Selesai Perbaikan Aset (Membuka kembali status Tersedia & mencatat hasil perbaikan di riwayat)
+  function selesaiPerbaikanAset(kodeAset, catatanSelesai = '', kondisiTerbaru = 'Baik') {
+    asetStore.muatAset()
+    const asetTarget = asetStore.ambilAsetById(kodeAset)
+
+    if (!asetTarget) {
+      return { sukses: false, pesan: 'Data aset tidak ditemukan.' }
+    }
+
+    const hariIni = ambilTanggalHariIniLokal()
+    const catatanBersih =
+      String(catatanSelesai || '').trim() ||
+      `Perbaikan selesai, kondisi aset diperbarui menjadi ${kondisiTerbaru}`
+
+    const targetKode = normalisasiTeks(kodeAset)
+    const indexLogAktif = daftarPeminjaman.value.findIndex(
+      (p) =>
+        normalisasiTeks(p.kodeAset) === targetKode &&
+        (p.status === 'Maintenance' || p.isMaintenance) &&
+        !p.tglKembali
+    )
+
+    if (indexLogAktif !== -1) {
+      const logLama = daftarPeminjaman.value[indexLogAktif]
+      daftarPeminjaman.value[indexLogAktif] = {
+        ...logLama,
+        tglKembali: hariIni,
+        catatanKembali: catatanBersih,
+        catatanPengembalian: catatanBersih,
+        kondisiKembali: kondisiTerbaru,
+        isMaintenance: true,
+        status: 'Dikembalikan'
+      }
+    } else {
+      daftarPeminjaman.value.unshift({
+        id: `MNT-${Date.now()}`,
+        kodeAset: asetTarget.id,
+        namaAset: asetTarget.nama,
+        kodePeminjam: 'MAINTENANCE',
+        namaPeminjam: 'Tim Maintenance / IT',
+        divisi: 'Perbaikan Inventaris',
+        tglPinjam: hariIni,
+        estimasiKembali: '-',
+        tglKembali: hariIni,
+        keperluan: 'Perbaikan & pemeliharaan kondisi aset',
+        catatanKembali: catatanBersih,
+        catatanPengembalian: catatanBersih,
+        kondisiKembali: kondisiTerbaru,
+        isMaintenance: true,
+        status: 'Dikembalikan'
+      })
+    }
+
+    simpanKeStorage()
+
+    asetStore.ubahAset(asetTarget.id, {
+      ...asetTarget,
+      kondisi: kondisiTerbaru,
+      status: 'Tersedia'
+    })
+
+    return { sukses: true, kondisiTerbaru }
+  }
+
   return {
     batasMaksimalPinjam: BATAS_MAKSIMAL_PINJAM,
     daftarPeminjaman,
@@ -364,12 +509,15 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     muatPeminjaman,
     riwayatPerAset,
     peminjamanAktifByAset,
+    maintenanceAktifByAset,
     riwayatPerKaryawan,
     peminjamanAktifByKaryawan,
     cekKuotaKaryawan,
     sinkronkanKaryawan,
     sinkronkanAset,
     catatPeminjaman,
-    kembalikanAset
+    kembalikanAset,
+    mulaiPerbaikanAset,
+    selesaiPerbaikanAset
   }
 })

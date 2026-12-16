@@ -16,7 +16,7 @@
       </DsButton>
     </div>
 
-    <!-- Bar Pencarian & Filter Status (Sesuai Figma Frame 2) -->
+    <!-- Bar Pencarian & Filter Status -->
     <div class="filter-bar">
       <div class="filter-search">
         <DsInput v-model="kataKunci" placeholder="Cari nama aset . . ." />
@@ -52,7 +52,7 @@
           {{
             asetStore.daftarAset.length === 0
               ? 'Tambahkan aset pertama perusahaan untuk mulai mengelola inventaris.'
-              : `Tidak ada aset yang cocok dengan kata kunci "${kataKunci}" atau filter "${filterStatus}".`
+              : `Tidak ada aset yang cocok dengan kata kunci "${kataKunci}" atau filter "${labelFilterAktif}".`
           }}
         </p>
         <div style="display:flex; justify-content:center; gap:8px;">
@@ -109,14 +109,39 @@
                     <div>
                       <div class="font-semibold" style="color:#0f172a;">{{ item.nama }}</div>
                       <div style="font-size:0.76rem; color:#94a3b8;">{{ item.lokasi }}</div>
+                      <div
+                        v-if="item.status === 'Dipinjam' && infoPinjamAktif(item.id)"
+                        class="aset-pinjam-meta"
+                      >
+                        <span
+                          v-if="infoPinjamAktif(item.id).terlambat"
+                          class="estimasi-late-chip"
+                        >
+                          • Melewati Estimasi (Batas: {{ formatTanggal(infoPinjamAktif(item.id).estimasiKembali) }})
+                        </span>
+                        <span v-else class="estimasi-normal-text">
+                          Dipinjam {{ infoPinjamAktif(item.id).namaPeminjam }}
+                          <template v-if="infoPinjamAktif(item.id).punyaEstimasi">
+                            &bull; Est: {{ formatTanggal(infoPinjamAktif(item.id).estimasiKembali) }}
+                          </template>
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </td>
                 <td class="text-nowrap">{{ item.kategori }}</td>
                 <td class="text-nowrap">
-                  <span :class="['status-pill', warnaStatus(item.status)]">
-                    • {{ labelStatus(item.status) }}
-                  </span>
+                  <div class="status-cell-stack">
+                    <span :class="['status-pill', warnaStatus(item.status)]">
+                      • {{ labelStatus(item.status) }}
+                    </span>
+                    <span
+                      v-if="item.kondisi === 'Rusak Ringan' && item.status !== 'Perbaikan'"
+                      class="kondisi-ringan-chip"
+                    >
+                      Kondisi: Rusak Ringan
+                    </span>
+                  </div>
                 </td>
                 <td class="text-nowrap">
                   <button
@@ -147,6 +172,8 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
+import { usePeminjamanStore, ambilTanggalHariIniLokal } from '../stores/peminjamanStore'
+import { useFormat } from '../composables/useFormat'
 import { useAuth } from '../composables/useAuth'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
@@ -154,10 +181,12 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Inisialisasi route, router, Pinia store aset, & hak akses
+// 1. Inisialisasi route, router, Pinia store aset & peminjaman, formatter, & hak akses
 const route = useRoute()
 const router = useRouter()
 const asetStore = useAsetStore()
+const peminjamanStore = usePeminjamanStore()
+const { formatTanggal } = useFormat()
 const { bisaKelolaAset } = useAuth()
 
 // 2. State untuk loading, pencarian, filter status/kondisi, dan paginasi
@@ -174,7 +203,28 @@ const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
 )
 
-// 3. Pilihan dropdown status & kondisi rusak ringan (otomatis menampilkan jumlah masing-masing)
+const labelFilterAktif = computed(() => {
+  if (filterStatus.value === 'PerluTindakLanjut') return 'Perlu Tindak Lanjut'
+  if (filterStatus.value === 'Perbaikan') return 'Maintenance'
+  return filterStatus.value
+})
+
+// Helper cek informasi peminjaman aktif & status melewati estimasi kembali
+function infoPinjamAktif(idAset) {
+  const aktif = peminjamanStore.peminjamanAktifByAset(idAset)
+  if (!aktif) return null
+  const estimasi = String(aktif.estimasiKembali || '').trim()
+  const punyaEstimasi = Boolean(estimasi && estimasi !== '-')
+  const hariIni = ambilTanggalHariIniLokal()
+  return {
+    namaPeminjam: aktif.namaPeminjam,
+    estimasiKembali: estimasi,
+    punyaEstimasi,
+    terlambat: punyaEstimasi && estimasi < hariIni
+  }
+}
+
+// 3. Pilihan dropdown status & kondisi rusak ringan (termasuk filter gabungan Perlu Tindak Lanjut)
 const opsiFilterStatus = computed(() => {
   const daftar = asetStore.daftarAset
   const totalSemua = daftar.length
@@ -182,13 +232,17 @@ const opsiFilterStatus = computed(() => {
   const totalDipinjam = daftar.filter((item) => item.status === 'Dipinjam').length
   const totalMaintenance = daftar.filter((item) => item.status === 'Perbaikan').length
   const totalRusakRingan = daftar.filter((item) => item.kondisi === 'Rusak Ringan').length
+  const totalTindakLanjut = daftar.filter(
+    (item) => item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
+  ).length
 
   return [
     { value: 'Semua', label: `Status: Semua (${totalSemua})` },
     { value: 'Tersedia', label: `Status: Tersedia (${totalTersedia})` },
     { value: 'Dipinjam', label: `Status: Dipinjam (${totalDipinjam})` },
     { value: 'Perbaikan', label: `Status: Maintenance (${totalMaintenance})` },
-    { value: 'Rusak Ringan', label: `Kondisi: Rusak Ringan (${totalRusakRingan})` }
+    { value: 'Rusak Ringan', label: `Kondisi: Rusak Ringan (${totalRusakRingan})` },
+    { value: 'PerluTindakLanjut', label: `Perlu Tindak Lanjut (${totalTindakLanjut})` }
   ]
 })
 
@@ -211,9 +265,11 @@ function jalankanFilter(pertahankanHalaman = false) {
     const cocokFilter =
       filterStatus.value === 'Semua'
         ? true
-        : filterStatus.value === 'Rusak Ringan'
-          ? item.kondisi === 'Rusak Ringan'
-          : item.status === filterStatus.value
+        : filterStatus.value === 'PerluTindakLanjut'
+          ? item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
+          : filterStatus.value === 'Rusak Ringan'
+            ? item.kondisi === 'Rusak Ringan'
+            : item.status === filterStatus.value
 
     return cocokCari && cocokFilter
   })
@@ -253,10 +309,11 @@ function bukaDetailAset(idAset) {
   })
 }
 
-// 7. Muat data aset dari Pinia store saat halaman pertama dibuka
+// 7. Muat data aset & transaksi peminjaman saat halaman pertama dibuka
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
+    peminjamanStore.muatPeminjaman()
     jalankanFilter(true)
     isLoading.value = false
   }, 300)
@@ -326,6 +383,47 @@ function labelStatus(status) {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+.aset-pinjam-meta {
+  margin-top: 4px;
+}
+
+.estimasi-late-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.estimasi-normal-text {
+  font-size: 0.72rem;
+  color: #b45309;
+  font-weight: 500;
+}
+
+.status-cell-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.kondisi-ringan-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .filter-select-row {

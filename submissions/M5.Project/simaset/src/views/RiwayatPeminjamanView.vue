@@ -97,7 +97,7 @@
                 <th>ASET</th>
                 <th>PEMINJAM &amp; CATATAN</th>
                 <th>TGL PINJAM</th>
-                <th>TGL KEMBALI</th>
+                <th>ESTIMASI / KEMBALI</th>
                 <th>STATUS</th>
                 <th>AKSI</th>
               </tr>
@@ -150,12 +150,26 @@
                       v-if="item.status === 'Dikembalikan' && ambilCatatanKembali(item)"
                       :class="[
                         'riwayat-note',
-                        isCatatanRusak(ambilCatatanKembali(item))
+                        tipeCatatanKembali(item) === 'danger'
                           ? 'riwayat-note--danger'
-                          : 'riwayat-note--kembali'
+                          : tipeCatatanKembali(item) === 'warning'
+                            ? 'riwayat-note--warning'
+                            : 'riwayat-note--kembali'
                       ]"
                     >
                       <strong>Catatan Kembali:</strong> {{ ambilCatatanKembali(item) }}
+                      <span
+                        v-if="tipeCatatanKembali(item) === 'danger'"
+                        class="kondisi-kembali-tag kondisi-kembali-tag--danger"
+                      >
+                        • rusak berat
+                      </span>
+                      <span
+                        v-else-if="tipeCatatanKembali(item) === 'warning'"
+                        class="kondisi-kembali-tag kondisi-kembali-tag--warning"
+                      >
+                        • perlu perbaikan
+                      </span>
                     </div>
                   </div>
                 </td>
@@ -163,7 +177,22 @@
                   {{ formatTanggal(item.tglPinjam) }}
                 </td>
                 <td class="text-nowrap" style="color:#64748b;">
-                  {{ item.tglKembali ? formatTanggal(item.tglKembali) : '-' }}
+                  <template v-if="item.tglKembali">
+                    <span style="color:#15803d; font-weight:600;">
+                      {{ formatTanggal(item.tglKembali) }}
+                    </span>
+                  </template>
+                  <template v-else-if="item.status === 'Dipinjamkan' && punyaEstimasiKembali(item)">
+                    <span
+                      :class="[
+                        'estimasi-table-badge',
+                        isTransaksiTerlambat(item) ? 'estimasi-table-badge--late' : ''
+                      ]"
+                    >
+                      Est: {{ formatTanggal(item.estimasiKembali) }}
+                    </span>
+                  </template>
+                  <span v-else>-</span>
                 </td>
                 <td class="text-nowrap">
                   <span
@@ -499,6 +528,13 @@
           <div><strong>Aset:</strong> {{ transaksiDipilih.namaAset }} ({{ transaksiDipilih.kodeAset }})</div>
           <div><strong>Peminjam:</strong> {{ transaksiDipilih.namaPeminjam }} ({{ transaksiDipilih.divisi }})</div>
           <div><strong>Tanggal Pinjam:</strong> {{ formatTanggal(transaksiDipilih.tglPinjam) }}</div>
+          <div v-if="punyaEstimasiKembali(transaksiDipilih)">
+            <strong>Estimasi Kembali:</strong>
+            <span :style="isTransaksiTerlambat(transaksiDipilih) ? 'color:#b91c1c; font-weight:700;' : ''">
+              {{ formatTanggal(transaksiDipilih.estimasiKembali) }}
+              {{ isTransaksiTerlambat(transaksiDipilih) ? '(Melewati Estimasi)' : '' }}
+            </span>
+          </div>
           <div v-if="transaksiDipilih.keperluan">
             <strong>Keperluan Pinjam:</strong> {{ transaksiDipilih.keperluan }}
           </div>
@@ -557,7 +593,7 @@ const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const { formatTanggal, warnaStatus } = useFormat()
 const { bisaKelolaPeminjaman: bisaKelolaTransaksi } = useAuth()
 
-// 2. Helper aman membaca catatan pengembalian, deteksi maintenance, & navigasi profil/detail
+// 2. Helper aman membaca catatan pengembalian, deteksi kondisi rusak/maintenance, & navigasi
 function ambilCatatanKembali(item) {
   if (!item) return ''
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
@@ -567,8 +603,27 @@ function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
 }
 
-function isCatatanRusak(teks) {
-  return /rusak|cacat|perbaik|maintenance/i.test(String(teks || ''))
+function tipeCatatanKembali(item) {
+  const kondisi = String(item?.kondisiKembali || '').toLowerCase()
+  const catatan = ambilCatatanKembali(item).toLowerCase()
+
+  if (kondisi === 'rusak berat' || /rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
+    return 'danger'
+  }
+  if (kondisi === 'rusak ringan' || /rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
+    return 'warning'
+  }
+  return 'kembali'
+}
+
+function punyaEstimasiKembali(item) {
+  const est = String(item?.estimasiKembali || '').trim()
+  return Boolean(est && est !== '-')
+}
+
+function isTransaksiTerlambat(item) {
+  if (item?.status !== 'Dipinjamkan' || !punyaEstimasiKembali(item)) return false
+  return String(item.estimasiKembali).trim() < ambilTanggalHariIniLokal()
 }
 
 function cariKodeKaryawanTransaksi(item) {
@@ -1026,6 +1081,23 @@ function simpanPengembalian() {
   flex-shrink: 0;
 }
 
+.estimasi-table-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.estimasi-table-badge--late {
+  color: #b91c1c;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
 .peminjam-profile-link {
   background: none;
   border: none;
@@ -1110,10 +1182,31 @@ function simpanPengembalian() {
   border: 1px solid #bbf7d0;
 }
 
+.riwayat-note--warning {
+  background-color: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
 .riwayat-note--danger {
   background-color: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fecaca;
+}
+
+.kondisi-kembali-tag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.kondisi-kembali-tag--warning {
+  color: #ea580c;
+}
+
+.kondisi-kembali-tag--danger {
+  color: #dc2626;
 }
 
 /* Custom Combobox Dropdown (Pilih Aset & Nama Peminjam) */

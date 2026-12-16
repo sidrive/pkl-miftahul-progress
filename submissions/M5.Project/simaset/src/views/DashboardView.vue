@@ -20,9 +20,9 @@
       </DsButton>
     </div>
 
-    <!-- Banner Notifikasi Kondisi Barang Rusak & Maintenance -->
+    <!-- Banner Notifikasi Kondisi Barang Rusak & Maintenance (Khusus Superadmin & Admin Aset) -->
     <div
-      v-if="asetStore.totalNotifKondisi > 0"
+      v-if="tampilNotifKondisiAset && asetStore.totalNotifKondisi > 0"
       :class="[
         'kondisi-banner',
         asetStore.asetMaintenance.length > 0
@@ -216,6 +216,9 @@ const { formatTanggal, warnaStatus } = useFormat()
 const { userAktif, bisaKelolaAset } = useAuth()
 
 const isAdminPeminjaman = computed(() => userAktif.value?.role === 'admin_pinjam')
+const tampilNotifKondisiAset = computed(() =>
+  ['superadmin', 'admin_aset'].includes(userAktif.value?.role)
+)
 
 // 2. Muat data aset dan transaksi peminjaman saat halaman dibuka
 onMounted(() => {
@@ -243,9 +246,17 @@ const daftarNamaBermasalah = computed(() => {
   return sisa > 0 ? `${tampil.join(', ')}, +${sisa} lainnya` : tampil.join(', ')
 })
 
+// Arahkan tombol Cek Aset ke filter gabungan PerluTindakLanjut (Maintenance + Rusak Ringan)
 function lihatAsetBermasalah() {
+  const adaMaintenance = asetStore.asetMaintenance.length > 0
+  const adaRusakRingan = asetStore.asetRusakRingan.length > 0
   const statusFilter =
-    asetStore.asetMaintenance.length > 0 ? 'Perbaikan' : 'Rusak Ringan'
+    adaMaintenance && adaRusakRingan
+      ? 'PerluTindakLanjut'
+      : adaMaintenance
+        ? 'Perbaikan'
+        : 'Rusak Ringan'
+
   router.push({
     path: '/aset',
     query: { status: statusFilter }
