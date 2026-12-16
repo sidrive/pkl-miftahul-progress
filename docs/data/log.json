@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-16",
+    "task": "M6.W1.T",
+    "status": "done",
+    "capaian": "saya udah melakukan *polish*, perbaikan bug, dan penambahan alur perbaikan aset pada aplikasi `simaset` biar tampilan mobile, informasi batas peminjaman, filter kondisi, serta riwayat dan estimasi perbaikan aset makin lengkap dan konsisten:",
+    "kesulitan": "pas saya tes di layar HP (~390px), pilihan dropdown bawaan browser di form **Edit Data Karyawan** sempat melar keluar batas modal, dan tanggal batas estimasi kembali belum kelihatan di **Daftar Aset** maupun **Detail Aset**. Selain itu pas saya tes ngembaliin aset dengan kondisi **Rusak Berat** di **Riwayat Peminjaman**, kotak catatan kembalinya masih berwarna hijau karena teks catatannya gak mengandung kata \"rusak\", pas klik tombol **`Cek Aset ->`** di **Dashboard** yang muncul cuma aset `Maintenance` tanpa menyertakan `Rusak Ringan`, dan pas aset `Rusak Berat` otomatis masuk `Maintenance` belum ada tombol **`Perbaikan`** buat ngisi estimasi waktu selesai dan tindakan teknisi maupun kalender mini di dalam modalnya."
+  },
+  {
     "date": "2026-12-15",
     "task": "M6.W1.T2.1",
     "status": "done",
