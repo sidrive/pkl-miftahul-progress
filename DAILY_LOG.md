@@ -3520,3 +3520,19 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [x] Membatasi tampilan notifikasi kondisi dan perbaikan aset (`Maintenance` & `Rusak Ringan`) di **Dashboard** (`DashboardView.vue`), badge merah menu sidebar **Daftar Aset**, dan lonceng notifikasi header (`AppLayout.vue`) khusus untuk `admin_aset` dan `superadmin`, sehingga akun `admin_karyawan` gak ikut dibebani notif teknis barang rusak yang di luar tugas kepegawaiannya.
 - **Kesulitan:** pas saya tes di layar HP (~390px), pilihan dropdown bawaan browser di form **Edit Data Karyawan** sempat melar keluar batas modal, dan tanggal batas estimasi kembali belum kelihatan di **Daftar Aset** maupun **Detail Aset**. Selain itu pas saya tes ngembaliin aset dengan kondisi **Rusak Berat** di **Riwayat Peminjaman**, kotak catatan kembalinya masih berwarna hijau karena teks catatannya gak mengandung kata "rusak", pas klik tombol **`Cek Aset ->`** di **Dashboard** yang muncul cuma aset `Maintenance` tanpa menyertakan `Rusak Ringan`, dan pas aset `Rusak Berat` otomatis masuk `Maintenance` belum ada tombol **`Perbaikan`** buat ngisi estimasi waktu selesai dan tindakan teknisi maupun kalender mini di dalam modalnya.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-17
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T
+- **Status:** done
+- **Capaian:** saya lanjut *polish* form dan alur input pada aplikasi `simaset` biar tampilan mobile lebih rapi dan pengisian kategori maupun filter peminjam jadi lebih cepat:
+  - [x] Mengubah kolom **Kategori** di **Form Tambah/Edit Aset** (`FormAsetView.vue`) dari dropdown biasa menjadi input ketik + autofill (sama seperti **Lokasi Penyimpanan**), lengkap dengan fungsi `rapikanNilaiDenganDaftar()` supaya kategori baru langsung tersimpan saat klik **Simpan Aset** dan gak dobel cuma gara-gara beda huruf besar/kecil.
+  - [x] Merapikan layout grid form di layar HP (`max-width: 640px`) pada `FormAsetView.vue` menjadi 1 kolom supaya kolom **Nomor Seri (Serial Number)** gak turun atau gak sejajar lagi karena labelnya 2 baris, sekaligus menaikkan `z-index` dropdown biar gak tabrakan sama kotak input di bawahnya.
+  - [x] Menambahkan fitur filter & auto-fill dua arah antara kolom **Divisi / Departemen** dan **Nama Peminjam** pada modal **Catat Peminjaman Aset** (`ModulPeminjamanAdmin.vue`), jadi pas ketik sebagian nama divisi (misalnya `"operas"`) daftar **Nama Peminjam** cuma nampilin karyawan di divisi tersebut, tetap otomatis mengisi divisi lengkap saat karyawan dipilih, dan otomatis mereset pilihan karyawan kalau divisinya diganti ke divisi lain biar gak nyangkut.
+  - [x] Skenario uji yang sudah dicoba: ketik kategori baru lalu simpan & cek ulang apakah muncul di daftar saran, buka form **Tambah Aset** di layar HP (~390px) buat cek kesejajaran kolom **Nomor Seri**, ketik `"operas"` di kolom **Divisi** lalu pilih karyawan dan cek apakah divisinya terisi lengkap, serta ubah divisi ke divisi lain buat pastikan nama peminjam ikut di-reset.
+- **Kesulitan:** di tampilan HP pada form **Tambah Aset**, label **Nomor Seri (Serial Number)** sempat bikin kotak inputnya turun gak sejajar karena masih dipaksa 2 kolom, dan pas mau tambah kategori baru harus *scroll* dropdown sampai paling bawah. Di modal **Catat Peminjaman Aset**, kolom **Divisi** sebelumnya cuma bisa terisi otomatis setelah pilih nama (belum bisa dipakai buat nyaring karyawan berdasarkan divisi). Selain itu saya juga sadar ada beberapa dropdown autofill yang kodenya masih ditulis ulang di `FormAsetView.vue` dan `ModulPeminjamanAdmin.vue`, jadi rencana berikutnya mau dipecah jadi komponen reusable `DsCombobox.vue`.
+<!-- ENTRY END -->

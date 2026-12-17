@@ -47,7 +47,7 @@
           placeholder="Contoh: MacBook Pro M3 14&quot;"
         />
 
-        <div class="form-row-2">
+        <div class="form-row-2 form-aset-row">
           <div>
             <DsInput
               v-model="form.id"
@@ -59,21 +59,71 @@
               Kode aset "{{ form.id.trim().toUpperCase() }}" sudah terdaftar. Gunakan kode lain.
             </p>
           </div>
-          <DsSelect
-            v-model="pilihanKategori"
-            label="Kategori"
-            :options="opsiKategori"
-          />
+
+          <!-- Dropdown Kustom + Autofill Kategori (seperti Lokasi Penyimpanan) -->
+          <div :class="['lokasi-combobox-wrap', { 'lokasi-combobox-wrap--open': dropdownKategoriTerbuka }]">
+            <div class="lokasi-input-box">
+              <DsInput
+                v-model="form.kategori"
+                label="Kategori"
+                placeholder="Pilih / ketik kategori . . ."
+                @focus="bukaDropdownKategori"
+                @input="dropdownKategoriTerbuka = true"
+                @blur="tutupDropdownKategoriTunda"
+              />
+              <button
+                type="button"
+                class="lokasi-toggle-btn"
+                aria-label="Tampilkan daftar kategori"
+                @mousedown.prevent="toggleDropdownKategori"
+              >
+                <svg
+                  :class="['lokasi-chevron', { 'lokasi-chevron--open': dropdownKategoriTerbuka }]"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path
+                    d="M5 7.5L10 12.5L15 7.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div v-if="dropdownKategoriTerbuka" class="lokasi-dropdown-menu">
+                <div v-if="kategoriTersaring.length > 0" class="lokasi-dropdown-list">
+                  <button
+                    v-for="kat in kategoriTersaring"
+                    :key="kat"
+                    type="button"
+                    :class="[
+                      'lokasi-dropdown-item',
+                      { 'lokasi-dropdown-item--active': form.kategori.trim().toLowerCase() === kat.toLowerCase() }
+                    ]"
+                    @mousedown.prevent="pilihKategori(kat)"
+                  >
+                    <span class="lokasi-item-text">{{ kat }}</span>
+                    <span
+                      v-if="form.kategori.trim().toLowerCase() === kat.toLowerCase()"
+                      class="lokasi-check"
+                    >
+                      ✓
+                    </span>
+                  </button>
+                </div>
+                <div v-else class="lokasi-dropdown-empty">
+                  Simpan kategori baru: <strong>"{{ form.kategori.trim() }}"</strong>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <DsInput
-          v-if="pilihanKategori === '__BARU__'"
-          v-model="kategoriBaru"
-          label="Nama Kategori Baru"
-          placeholder="Contoh: Jaringan / Networking"
-        />
-
-        <div class="form-row-2">
+        <div class="form-row-2 form-aset-row">
           <div>
             <DsInput
               v-model="form.nomorSeri"
@@ -86,7 +136,7 @@
           </div>
 
           <!-- Dropdown Kustom + Input Bebas Lokasi Penyimpanan -->
-          <div class="lokasi-combobox-wrap">
+          <div :class="['lokasi-combobox-wrap', { 'lokasi-combobox-wrap--open': dropdownLokasiTerbuka }]">
             <div class="lokasi-input-box">
               <DsInput
                 v-model="form.lokasi"
@@ -148,7 +198,7 @@
           </div>
         </div>
 
-        <div class="form-row-2">
+        <div class="form-row-2 form-aset-row">
           <DsInput
             v-model="form.tanggalBeli"
             label="Tanggal Pembelian"
@@ -208,7 +258,7 @@
             </DsButton>
           </div>
 
-          <div style="display:flex; gap:10px;">
+          <div class="form-aset-footer-right">
             <DsButton type="button" variant="secondary" size="medium" @click="kembali">
               Batal
             </DsButton>
@@ -244,8 +294,6 @@ const asetDitemukan = ref(true)
 const statusAwal = ref('Tersedia')
 const namaAwal = ref('')
 const pesanError = ref('')
-const pilihanKategori = ref('Laptop')
-const kategoriBaru = ref('')
 const hariIni = new Date().toISOString().slice(0, 10)
 
 // Cek apakah aset lagi dalam siklus peminjaman aktif
@@ -283,16 +331,56 @@ const kodeDuplikatRealTime = computed(() => {
   return asetStore.daftarAset.some((a) => a.id.toUpperCase() === kodeCek)
 })
 
-// 4. Pilihan dropdown Kategori, Saran Lokasi Unik, Kondisi Fisik, dan Status Aset
-const opsiKategori = computed(() => {
+// 4. Daftar saran unik & fungsi autofill untuk Kategori
+const daftarKategoriUnik = computed(() => {
   const kategoriDasar = ['Laptop', 'Monitor', 'Elektronik', 'Multimedia', 'Furnitur']
-  const gabungan = [...new Set([...kategoriDasar, ...asetStore.daftarKategoriUnik])]
-  return [
-    ...gabungan.map((k) => ({ value: k, label: k })),
-    { value: '__BARU__', label: '+ Tambah Kategori Baru...' }
-  ]
+  return [...new Set([...kategoriDasar, ...asetStore.daftarKategoriUnik])]
 })
 
+const dropdownKategoriTerbuka = ref(false)
+
+const kategoriTersaring = computed(() => {
+  const kata = String(form.kategori || '').trim().toLowerCase()
+  if (!kata) return daftarKategoriUnik.value
+  const cocok = daftarKategoriUnik.value.filter((kat) =>
+    kat.toLowerCase().includes(kata)
+  )
+  const persisSama = daftarKategoriUnik.value.some((kat) => kat.toLowerCase() === kata)
+  return persisSama ? daftarKategoriUnik.value : cocok
+})
+
+// Membuka daftar saran kategori saat kotak input diklik/difokuskan
+function bukaDropdownKategori() {
+  dropdownKategoriTerbuka.value = true
+}
+
+// Membuka atau menutup daftar saran kategori saat tombol panah di kanan input diklik
+function toggleDropdownKategori() {
+  dropdownKategoriTerbuka.value = !dropdownKategoriTerbuka.value
+}
+
+// Menutup daftar saran kategori dengan jeda singkat agar klik pada pilihan sempat terbaca
+function tutupDropdownKategoriTunda() {
+  setTimeout(() => {
+    dropdownKategoriTerbuka.value = false
+  }, 150)
+}
+
+// Mengisi kolom kategori dengan pilihan yang diklik lalu menutup daftar saran
+function pilihKategori(kat) {
+  form.kategori = kat
+  dropdownKategoriTerbuka.value = false
+}
+
+// Merapikan penulisan kategori agar tidak duplikat beda huruf besar/kecil (misal "laptop" vs "Laptop")
+function rapikanNilaiDenganDaftar(nilaiInput, daftarAcuan) {
+  const bersih = String(nilaiInput || '').trim()
+  if (!bersih) return ''
+  const cocokPersis = daftarAcuan.find((item) => item.toLowerCase() === bersih.toLowerCase())
+  return cocokPersis || bersih
+}
+
+// 5. Daftar saran unik & fungsi autofill untuk Lokasi Penyimpanan
 const daftarLokasiUnik = computed(() => {
   const lokasiDasar = ['Gudang', 'Ruang IT, Lantai 2', 'Ruang Meeting Utama', 'Ruang Operasional']
   const lokasiDariAset = asetStore.daftarAset
@@ -313,20 +401,24 @@ const lokasiTersaring = computed(() => {
   return persisSama ? daftarLokasiUnik.value : cocok
 })
 
+// Membuka daftar saran lokasi saat kotak input diklik/difokuskan
 function bukaDropdownLokasi() {
   dropdownLokasiTerbuka.value = true
 }
 
+// Membuka atau menutup daftar saran lokasi saat tombol panah di kanan input diklik
 function toggleDropdownLokasi() {
   dropdownLokasiTerbuka.value = !dropdownLokasiTerbuka.value
 }
 
+// Menutup daftar saran lokasi dengan jeda singkat agar klik pada pilihan sempat terbaca
 function tutupDropdownLokasiTunda() {
   setTimeout(() => {
     dropdownLokasiTerbuka.value = false
   }, 150)
 }
 
+// Mengisi kolom lokasi dengan pilihan yang diklik lalu menutup daftar saran
 function pilihLokasi(lok) {
   form.lokasi = lok
   dropdownLokasiTerbuka.value = false
@@ -366,12 +458,12 @@ watch(
   }
 )
 
-// 5. Fungsi reset & pengisian state form (mencegah state nyangkut antara mode Tambah dan Edit)
+// 6. Mengisi atau mereset isi form sesuai mode (Tambah Aset baru vs Edit Aset lama)
 function muatForm() {
   asetStore.muatAset()
   peminjamanStore.muatPeminjaman()
   pesanError.value = ''
-  kategoriBaru.value = ''
+  dropdownKategoriTerbuka.value = false
   dropdownLokasiTerbuka.value = false
 
   if (isEdit.value) {
@@ -385,7 +477,6 @@ function muatForm() {
     statusAwal.value = dataLama.status
     namaAwal.value = dataLama.nama
     Object.assign(form, { ...dataLama })
-    pilihanKategori.value = dataLama.kategori
   } else {
     asetDitemukan.value = true
     statusAwal.value = 'Tersedia'
@@ -401,14 +492,13 @@ function muatForm() {
       tanggalBeli: hariIni,
       keterangan: ''
     })
-    pilihanKategori.value = 'Laptop'
   }
 }
 
 // Jalankan muatForm saat pertama dibuka DAN setiap kali route.params.id berubah
 watch(() => route.params.id, muatForm, { immediate: true })
 
-// 6. Navigasi kembali ke halaman asal (tetap membawa query page/filter terakhir)
+// 7. Mengarahkan pengguna kembali ke halaman sebelumnya (Detail Aset atau Daftar Aset)
 function kembali() {
   if (isEdit.value && asetDitemukan.value) {
     router.push({ path: `/aset/${route.params.id}`, query: route.query })
@@ -417,7 +507,7 @@ function kembali() {
   }
 }
 
-// Helper: Catat atau tutup log riwayat saat status aset masuk / keluar dari Maintenance
+// 8. Mencatat atau menutup log riwayat perbaikan secara otomatis saat status Maintenance berubah
 function sinkronLogMaintenance(asetData, statusSebelumnya) {
   peminjamanStore.muatPeminjaman()
   const masukMaintenance =
@@ -459,7 +549,7 @@ function sinkronLogMaintenance(asetData, statusSebelumnya) {
   }
 }
 
-// 7. Validasi & simpan data aset ke Pinia Store
+// 9. Memeriksa semua isian form lalu menyimpan aset baru atau perubahan ke Pinia Store
 function simpanForm() {
   pesanError.value = ''
 
@@ -482,14 +572,14 @@ function simpanForm() {
     return
   }
 
-  const kategoriFinal =
-    pilihanKategori.value === '__BARU__' ? kategoriBaru.value.trim() : pilihanKategori.value
+  const kategoriFinal = rapikanNilaiDenganDaftar(form.kategori, daftarKategoriUnik.value)
   if (!kategoriFinal) {
     pesanError.value = 'Kategori aset wajib dipilih atau diisi.'
     return
   }
 
-  if (!form.lokasi.trim()) {
+  const lokasiFinal = rapikanNilaiDenganDaftar(form.lokasi, daftarLokasiUnik.value)
+  if (!lokasiFinal) {
     pesanError.value = 'Lokasi penyimpanan aset wajib diisi.'
     return
   }
@@ -525,7 +615,7 @@ function simpanForm() {
   form.id = idBersih
   form.nama = form.nama.trim()
   form.nomorSeri = nomorSeriTrim
-  form.lokasi = form.lokasi.trim()
+  form.lokasi = lokasiFinal
   form.keterangan = (form.keterangan || '').trim()
   form.kategori = kategoriFinal
 
@@ -547,7 +637,7 @@ function simpanForm() {
   }
 }
 
-// 8. Hapus aset dari mode Edit dengan proteksi jika aset sedang dipinjam
+// 10. Menghapus aset dari mode Edit dengan perlindungan jika aset sedang dipinjam
 function konfirmasiHapus() {
   if (statusAwal.value === 'Dipinjam') {
     pesanError.value = 'Aset yang sedang dipinjam tidak dapat dihapus sebelum dikembalikan.'
@@ -609,9 +699,18 @@ function konfirmasiHapus() {
   padding: 20px 24px 24px 24px;
 }
 
+.form-aset-row {
+  align-items: start;
+}
+
 .lokasi-combobox-wrap {
+  position: relative;
   width: 100%;
   min-width: 0;
+}
+
+.lokasi-combobox-wrap--open {
+  z-index: 65;
 }
 
 .lokasi-input-box {
@@ -766,7 +865,25 @@ function konfirmasiHapus() {
   margin-top: 8px;
 }
 
+.form-aset-footer-right {
+  display: flex;
+  gap: 10px;
+}
+
 @media (max-width: 640px) {
+  .form-aset-head {
+    padding: 18px 16px 14px 16px;
+  }
+
+  .form-aset-body {
+    padding: 16px;
+  }
+
+  .form-aset-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
   .lokasi-dropdown-menu {
     left: 0;
     right: 0;

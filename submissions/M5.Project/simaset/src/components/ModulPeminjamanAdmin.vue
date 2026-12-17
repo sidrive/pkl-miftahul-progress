@@ -247,7 +247,7 @@
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
 
         <!-- Dropdown Kustom Pilih Aset -->
-        <div class="combo-wrap">
+        <div :class="['combo-wrap', { 'combo-wrap--open': dropdownAsetTerbuka }]">
           <div class="combo-input-box">
             <DsInput
               v-model="formPinjam.inputAset"
@@ -308,7 +308,7 @@
 
         <div class="form-row-2">
           <!-- Strict Autocomplete + Auto-Fill Nama Peminjam -->
-          <div class="combo-wrap">
+          <div :class="['combo-wrap', { 'combo-wrap--open': dropdownKaryawanTerbuka }]">
             <div class="combo-input-box">
               <DsInput
                 v-model="formPinjam.namaPeminjam"
@@ -379,17 +379,81 @@
                   </button>
                 </div>
                 <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
-                  Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
+                  <span v-if="formPinjam.divisi.trim() && !karyawanTerpilih">
+                    Tidak ada karyawan di divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong>
+                    <span v-if="formPinjam.namaPeminjam.trim()">
+                      yang cocok dengan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                    </span>.
+                  </span>
+                  <span v-else>
+                    Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
-          <DsInput
-            v-model="formPinjam.divisi"
-            label="Divisi / Departemen"
-            placeholder="Terisi otomatis dari data karyawan"
-          />
+          <!-- Autocomplete Filter Divisi / Departemen (Dua Arah dengan Nama Peminjam) -->
+          <div :class="['combo-wrap', { 'combo-wrap--open': dropdownDivisiTerbuka }]">
+            <div class="combo-input-box">
+              <DsInput
+                v-model="formPinjam.divisi"
+                label="Divisi / Departemen"
+                placeholder="Pilih / ketik divisi . . ."
+                @focus="bukaDropdownDivisi"
+                @input="onInputDivisi"
+                @blur="tutupDropdownDivisiTunda"
+              />
+              <button
+                type="button"
+                class="combo-toggle-btn"
+                aria-label="Tampilkan daftar divisi"
+                @mousedown.prevent="toggleDropdownDivisi"
+              >
+                <svg
+                  :class="['combo-chevron', { 'combo-chevron--open': dropdownDivisiTerbuka }]"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path
+                    d="M5 7.5L10 12.5L15 7.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div v-if="dropdownDivisiTerbuka" class="combo-dropdown-menu">
+                <div v-if="divisiSaranTersaring.length > 0" class="combo-dropdown-list">
+                  <button
+                    v-for="div in divisiSaranTersaring"
+                    :key="div"
+                    type="button"
+                    :class="[
+                      'combo-dropdown-item',
+                      { 'combo-dropdown-item--active': formPinjam.divisi.trim().toLowerCase() === div.toLowerCase() }
+                    ]"
+                    @mousedown.prevent="pilihDivisi(div)"
+                  >
+                    <span class="combo-item-title">{{ div }}</span>
+                    <span
+                      v-if="formPinjam.divisi.trim().toLowerCase() === div.toLowerCase()"
+                      class="combo-check"
+                    >
+                      ✓
+                    </span>
+                  </button>
+                </div>
+                <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
+                  Divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong> tidak ditemukan.
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
@@ -592,6 +656,7 @@ const daftarSedangDipinjam = computed(() =>
   peminjamanStore.daftarPeminjaman.filter((item) => item.status === 'Dipinjamkan')
 )
 
+// Mengecek apakah satu transaksi peminjaman sudah melewati batas estimasi kembali
 function isTerlambat(item) {
   if (!item?.estimasiKembali || item.estimasiKembali === '-') return false
   return item.estimasiKembali < ambilTanggalHariIniLokal()
@@ -633,6 +698,7 @@ const asetTersediaListTersaring = computed(() => {
   )
 })
 
+// Mencari kode karyawan dari data transaksi agar link profil peminjam bisa dibuka
 function cariKodeKaryawan(item) {
   const kodeLangsung = String(item?.kodePeminjam || '').trim().toUpperCase()
   if (kodeLangsung && kodeLangsung !== '-' && kodeLangsung !== 'MANUAL') {
@@ -648,6 +714,7 @@ function cariKodeKaryawan(item) {
   return cocok ? cocok.kode : ''
 }
 
+// Mengarahkan ke halaman detail profil karyawan peminjam
 function bukaProfilKaryawan(item) {
   const kode = cariKodeKaryawan(item)
   if (!kode) return
@@ -666,9 +733,11 @@ const transaksiDipilih = ref(null)
 
 const dropdownAsetTerbuka = ref(false)
 const dropdownKaryawanTerbuka = ref(false)
+const dropdownDivisiTerbuka = ref(false)
 const boxTglPinjamRef = ref(null)
 const boxEstimasiKembaliRef = ref(null)
 
+// Memicu kalender bawaan browser saat tombol ikon kalender diklik
 function bukaKalender(wrapperEl) {
   const inputEl = wrapperEl?.querySelector('input[type="date"]')
   if (!inputEl) return
@@ -722,31 +791,57 @@ const asetTersediaModalTersaring = computed(() => {
   )
 })
 
+// Membuka dropdown aset dan menutup dropdown lain agar tidak bertumpuk
 function bukaDropdownAset() {
   dropdownAsetTerbuka.value = true
   dropdownKaryawanTerbuka.value = false
+  dropdownDivisiTerbuka.value = false
 }
 
+// Membuka atau menutup dropdown aset lewat tombol panah
 function toggleDropdownAset() {
   dropdownAsetTerbuka.value = !dropdownAsetTerbuka.value
-  if (dropdownAsetTerbuka.value) dropdownKaryawanTerbuka.value = false
+  if (dropdownAsetTerbuka.value) {
+    dropdownKaryawanTerbuka.value = false
+    dropdownDivisiTerbuka.value = false
+  }
 }
 
+// Menutup dropdown aset dengan jeda singkat agar klik pada opsi sempat terbaca
 function tutupDropdownAsetTunda() {
   setTimeout(() => {
     dropdownAsetTerbuka.value = false
   }, 150)
 }
 
+// Mengisi aset yang dipilih ke form lalu menutup dropdown aset
 function pilihAset(asetItem) {
   formPinjam.inputAset = `${asetItem.id} - ${asetItem.nama}`
   formPinjam.kodeAset = asetItem.id
   dropdownAsetTerbuka.value = false
 }
 
+// Menghitung kuota peminjaman aktif milik satu karyawan
 function infoKuotaKaryawan(karyawanItem) {
   return peminjamanStore.cekKuotaKaryawan(karyawanItem.kode, karyawanItem.nama)
 }
+
+// Daftar divisi unik yang otomatis diambil dari data karyawan terdaftar
+const daftarDivisiUnik = computed(() => {
+  const semuaDivisi = daftarKaryawan.value
+    .map((k) => String(k.divisi || '').trim())
+    .filter(Boolean)
+  return [...new Set(semuaDivisi)]
+})
+
+// Menyaring daftar saran divisi sesuai teks yang diketik di kolom Divisi / Departemen
+const divisiSaranTersaring = computed(() => {
+  const kata = String(formPinjam.divisi || '').trim().toLowerCase()
+  if (!kata) return daftarDivisiUnik.value
+  const persisSama = daftarDivisiUnik.value.some((div) => div.toLowerCase() === kata)
+  if (persisSama) return daftarDivisiUnik.value
+  return daftarDivisiUnik.value.filter((div) => div.toLowerCase().includes(kata))
+})
 
 // Pencocokan strict + auto-fill dari master daftarKaryawan
 function cariKaryawanDariInput(teksInput) {
@@ -780,38 +875,62 @@ const kuotaPeminjamTerpilih = computed(() => {
   )
 })
 
+// Menyaring daftar karyawan berdasarkan kolom Divisi yang diketik dan teks Nama Peminjam
 const karyawanSaranTersaring = computed(() => {
-  const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
-  if (!kata) return daftarKaryawan.value
-  const persisSama = daftarKaryawan.value.some(
-    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kata || k.nama.toLowerCase() === kata
+  const kataNama = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
+  const kataDivisi = String(formPinjam.divisi || '').trim().toLowerCase()
+
+  const persisSamaKaryawan = daftarKaryawan.value.some(
+    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kataNama || k.nama.toLowerCase() === kataNama
   )
-  if (persisSama) return daftarKaryawan.value
-  return daftarKaryawan.value.filter(
-    (k) =>
-      `${k.nama} (${k.kode})`.toLowerCase().includes(kata) ||
-      k.nama.toLowerCase().includes(kata) ||
-      k.kode.toLowerCase().includes(kata) ||
-      String(k.divisi || '').toLowerCase().includes(kata)
-  )
+
+  // Jika nama karyawan sudah terpilih persis, tampilkan semua karyawan saat admin ingin mengganti
+  if (persisSamaKaryawan) return daftarKaryawan.value
+
+  // Filter tahap 1: saring berdasarkan divisi jika kolom divisi sudah diisi/diketik
+  let hasil = daftarKaryawan.value
+  if (kataDivisi) {
+    hasil = hasil.filter((k) => String(k.divisi || '').toLowerCase().includes(kataDivisi))
+  }
+
+  // Filter tahap 2: saring lagi berdasarkan nama / kode / divisi yang diketik di kolom Nama Peminjam
+  if (kataNama) {
+    hasil = hasil.filter(
+      (k) =>
+        `${k.nama} (${k.kode})`.toLowerCase().includes(kataNama) ||
+        k.nama.toLowerCase().includes(kataNama) ||
+        k.kode.toLowerCase().includes(kataNama) ||
+        String(k.divisi || '').toLowerCase().includes(kataNama)
+    )
+  }
+
+  return hasil
 })
 
+// Membuka dropdown karyawan dan menutup dropdown lain
 function bukaDropdownKaryawan() {
   dropdownKaryawanTerbuka.value = true
   dropdownAsetTerbuka.value = false
+  dropdownDivisiTerbuka.value = false
 }
 
+// Membuka atau menutup dropdown karyawan lewat tombol panah
 function toggleDropdownKaryawan() {
   dropdownKaryawanTerbuka.value = !dropdownKaryawanTerbuka.value
-  if (dropdownKaryawanTerbuka.value) dropdownAsetTerbuka.value = false
+  if (dropdownKaryawanTerbuka.value) {
+    dropdownAsetTerbuka.value = false
+    dropdownDivisiTerbuka.value = false
+  }
 }
 
+// Menutup dropdown karyawan dengan jeda singkat agar klik pada opsi sempat terbaca
 function tutupDropdownKaryawanTunda() {
   setTimeout(() => {
     dropdownKaryawanTerbuka.value = false
   }, 150)
 }
 
+// Mengisi nama, kode, dan divisi karyawan secara otomatis saat salah satu karyawan dipilih
 function pilihKaryawan(karyawanItem) {
   formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
   formPinjam.kodeKaryawan = karyawanItem.kode
@@ -819,6 +938,56 @@ function pilihKaryawan(karyawanItem) {
   dropdownKaryawanTerbuka.value = false
 }
 
+// Membuka dropdown divisi dan menutup dropdown lain
+function bukaDropdownDivisi() {
+  dropdownDivisiTerbuka.value = true
+  dropdownAsetTerbuka.value = false
+  dropdownKaryawanTerbuka.value = false
+}
+
+// Membuka atau menutup dropdown divisi lewat tombol panah
+function toggleDropdownDivisi() {
+  dropdownDivisiTerbuka.value = !dropdownDivisiTerbuka.value
+  if (dropdownDivisiTerbuka.value) {
+    dropdownAsetTerbuka.value = false
+    dropdownKaryawanTerbuka.value = false
+  }
+}
+
+// Menutup dropdown divisi dengan jeda singkat agar klik pada opsi sempat terbaca
+function tutupDropdownDivisiTunda() {
+  setTimeout(() => {
+    dropdownDivisiTerbuka.value = false
+  }, 150)
+}
+
+// Saat user mengetik di kolom divisi, reset karyawan terpilih jika divisinya sudah tidak cocok
+function onInputDivisi() {
+  dropdownDivisiTerbuka.value = true
+  const kataDivisi = String(formPinjam.divisi || '').trim().toLowerCase()
+  if (karyawanTerpilih.value) {
+    const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
+    if (!kataDivisi || !divisiKaryawan.includes(kataDivisi)) {
+      formPinjam.namaPeminjam = ''
+      formPinjam.kodeKaryawan = ''
+    }
+  }
+}
+
+// Mengisi kolom divisi dari pilihan dropdown dan mereset peminjam jika beda divisi
+function pilihDivisi(divisiDipilih) {
+  formPinjam.divisi = divisiDipilih
+  dropdownDivisiTerbuka.value = false
+  if (karyawanTerpilih.value) {
+    const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
+    if (divisiKaryawan !== String(divisiDipilih).toLowerCase()) {
+      formPinjam.namaPeminjam = ''
+      formPinjam.kodeKaryawan = ''
+    }
+  }
+}
+
+// Mencari data aset yang cocok dari teks input modal peminjaman
 function cariAsetDariInput(teksInput) {
   const bersih = teksInput.trim().toLowerCase()
   if (!bersih) return null
@@ -840,6 +1009,7 @@ watch(
   }
 )
 
+// Saat nama peminjam berubah: isi otomatis divisi jika cocok, tapi jangan hapus filter divisi yang sedang diketik manual
 watch(
   () => formPinjam.namaPeminjam,
   (nilaiBaru) => {
@@ -847,18 +1017,20 @@ watch(
     if (cocok) {
       formPinjam.kodeKaryawan = cocok.kode
       formPinjam.divisi = cocok.divisi
-    } else {
+    } else if (formPinjam.kodeKaryawan) {
       formPinjam.kodeKaryawan = ''
       formPinjam.divisi = ''
     }
   }
 )
 
+// Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset yang diklik)
 function bukaModalPinjam(asetAwal = null) {
   errorModal.value = ''
   pesanSukses.value = ''
   dropdownAsetTerbuka.value = false
   dropdownKaryawanTerbuka.value = false
+  dropdownDivisiTerbuka.value = false
   Object.assign(formPinjam, {
     inputAset: asetAwal ? `${asetAwal.id} - ${asetAwal.nama}` : '',
     kodeAset: asetAwal ? asetAwal.id : '',
@@ -872,6 +1044,7 @@ function bukaModalPinjam(asetAwal = null) {
   modalPinjamTerbuka.value = true
 }
 
+// Memvalidasi seluruh input modal lalu menyimpan transaksi peminjaman baru ke store
 function simpanPeminjaman() {
   errorModal.value = ''
   if (!formPinjam.inputAset.trim()) {
@@ -906,7 +1079,7 @@ function simpanPeminjaman() {
     kodeAset: asetDipilih.id,
     kodePeminjam: karyawanTerpilih.value.kode,
     namaPeminjam: karyawanTerpilih.value.nama,
-    divisi: formPinjam.divisi.trim() || karyawanTerpilih.value.divisi,
+    divisi: karyawanTerpilih.value.divisi,
     tglPinjam: formPinjam.tglPinjam,
     estimasiKembali: formPinjam.estimasiKembali,
     keperluan: formPinjam.keperluan.trim()
@@ -919,10 +1092,12 @@ function simpanPeminjaman() {
 
   dropdownAsetTerbuka.value = false
   dropdownKaryawanTerbuka.value = false
+  dropdownDivisiTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
 
+// Membuka modal konfirmasi pengembalian untuk transaksi yang dipilih
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
   transaksiDipilih.value = transaksi
@@ -932,6 +1107,7 @@ function bukaModalKembali(transaksi) {
   modalKembaliTerbuka.value = true
 }
 
+// Menyimpan pengembalian aset beserta kondisi fisik dan catatan pengembalian ke store
 function simpanPengembalian() {
   if (!transaksiDipilih.value) return
   const catatanBersih = formKembali.catatan.trim()
@@ -1245,8 +1421,13 @@ function simpanPengembalian() {
 
 /* Custom Combobox Dropdown */
 .combo-wrap {
+  position: relative;
   width: 100%;
   min-width: 0;
+}
+
+.combo-wrap--open {
+  z-index: 65;
 }
 
 .combo-input-box {
