@@ -246,214 +246,95 @@
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
 
-        <!-- Dropdown Kustom Pilih Aset -->
-        <div :class="['combo-wrap', { 'combo-wrap--open': dropdownAsetTerbuka }]">
-          <div class="combo-input-box">
-            <DsInput
-              v-model="formPinjam.inputAset"
-              label="Pilih Aset"
-              placeholder="Ketik nama / kode aset yang tersedia . . ."
-              @focus="bukaDropdownAset"
-              @input="dropdownAsetTerbuka = true"
-              @blur="tutupDropdownAsetTunda"
-            />
-            <button
-              type="button"
-              class="combo-toggle-btn"
-              aria-label="Tampilkan daftar aset tersedia"
-              @mousedown.prevent="toggleDropdownAset"
-            >
-              <svg
-                :class="['combo-chevron', { 'combo-chevron--open': dropdownAsetTerbuka }]"
-                width="16"
-                height="16"
-                viewBox="0 0 20 20"
-                fill="none"
-              >
-                <path
-                  d="M5 7.5L10 12.5L15 7.5"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-
-            <div v-if="dropdownAsetTerbuka" class="combo-dropdown-menu">
-              <div v-if="asetTersediaModalTersaring.length > 0" class="combo-dropdown-list">
-                <button
-                  v-for="a in asetTersediaModalTersaring"
-                  :key="a.id"
-                  type="button"
-                  :class="[
-                    'combo-dropdown-item',
-                    { 'combo-dropdown-item--active': formPinjam.kodeAset === a.id }
-                  ]"
-                  @mousedown.prevent="pilihAset(a)"
-                >
-                  <div class="combo-item-main">
-                    <span class="combo-item-title">{{ a.id }} - {{ a.nama }}</span>
-                    <span class="combo-item-sub">{{ a.kategori }} • {{ a.lokasi }}</span>
-                  </div>
-                  <span v-if="formPinjam.kodeAset === a.id" class="combo-check">✓</span>
-                </button>
-              </div>
-              <div v-else class="combo-dropdown-empty">
-                Tidak ada aset tersedia yang cocok dengan "{{ formPinjam.inputAset.trim() }}".
-              </div>
+        <!-- Pilih Aset menggunakan DsCombobox -->
+        <DsCombobox
+          v-model="formPinjam.inputAset"
+          label="Pilih Aset"
+          placeholder="Ketik nama / kode aset yang tersedia . . ."
+          aria-label="Tampilkan daftar aset tersedia"
+          :items="asetTersediaModalTersaring"
+          item-key="id"
+          :item-active="(a) => formPinjam.kodeAset === a.id"
+          @select="pilihAset"
+        >
+          <template #item="{ item: a, active }">
+            <div class="combo-item-main">
+              <span class="combo-item-title">{{ a.id }} - {{ a.nama }}</span>
+              <span class="combo-item-sub">{{ a.kategori }} • {{ a.lokasi }}</span>
             </div>
-          </div>
-        </div>
+            <span v-if="active" class="combo-check">✓</span>
+          </template>
+          <template #empty>
+            Tidak ada aset tersedia yang cocok dengan "{{ formPinjam.inputAset.trim() }}".
+          </template>
+        </DsCombobox>
 
         <div class="form-row-2">
-          <!-- Strict Autocomplete + Auto-Fill Nama Peminjam -->
-          <div :class="['combo-wrap', { 'combo-wrap--open': dropdownKaryawanTerbuka }]">
-            <div class="combo-input-box">
-              <DsInput
-                v-model="formPinjam.namaPeminjam"
-                label="Nama Peminjam"
-                placeholder="Ketik nama / kode karyawan . . ."
-                @focus="bukaDropdownKaryawan"
-                @input="dropdownKaryawanTerbuka = true"
-                @blur="tutupDropdownKaryawanTunda"
-              />
-              <button
-                type="button"
-                class="combo-toggle-btn"
-                aria-label="Tampilkan daftar karyawan"
-                @mousedown.prevent="toggleDropdownKaryawan"
-              >
-                <svg
-                  :class="['combo-chevron', { 'combo-chevron--open': dropdownKaryawanTerbuka }]"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                >
-                  <path
-                    d="M5 7.5L10 12.5L15 7.5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </button>
-
-              <div v-if="dropdownKaryawanTerbuka" class="combo-dropdown-menu">
-                <div v-if="karyawanSaranTersaring.length > 0" class="combo-dropdown-list">
-                  <button
-                    v-for="k in karyawanSaranTersaring"
-                    :key="k.kode"
-                    type="button"
-                    :class="[
-                      'combo-dropdown-item',
-                      { 'combo-dropdown-item--active': formPinjam.kodeKaryawan === k.kode }
-                    ]"
-                    @mousedown.prevent="pilihKaryawan(k)"
-                  >
-                    <div class="combo-item-main">
-                      <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
-                      <span class="combo-item-sub">{{ k.divisi }}</span>
-                    </div>
-                    <div class="combo-item-right">
-                      <span
-                        :class="[
-                          'quota-mini-pill',
-                          infoKuotaKaryawan(k).penuh
-                            ? 'quota-mini-pill--full'
-                            : infoKuotaKaryawan(k).jumlahAktif > 0
-                              ? 'quota-mini-pill--warn'
-                              : 'quota-mini-pill--ok'
-                        ]"
-                      >
-                        {{
-                          infoKuotaKaryawan(k).penuh
-                            ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
-                            : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
-                        }}
-                      </span>
-                      <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
-                    </div>
-                  </button>
-                </div>
-                <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
-                  <span v-if="formPinjam.divisi.trim() && !karyawanTerpilih">
-                    Tidak ada karyawan di divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong>
-                    <span v-if="formPinjam.namaPeminjam.trim()">
-                      yang cocok dengan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
-                    </span>.
-                  </span>
-                  <span v-else>
-                    Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
-                  </span>
-                </div>
+          <!-- Nama Peminjam menggunakan DsCombobox (Strict Autocomplete + Badge Kuota) -->
+          <DsCombobox
+            v-model="formPinjam.namaPeminjam"
+            label="Nama Peminjam"
+            placeholder="Ketik nama / kode karyawan . . ."
+            aria-label="Tampilkan daftar karyawan"
+            :items="karyawanSaranTersaring"
+            item-key="kode"
+            :item-active="(k) => formPinjam.kodeKaryawan === k.kode"
+            :empty-danger="true"
+            @select="pilihKaryawan"
+          >
+            <template #item="{ item: k, active }">
+              <div class="combo-item-main">
+                <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
+                <span class="combo-item-sub">{{ k.divisi }}</span>
               </div>
-            </div>
-          </div>
-
-          <!-- Autocomplete Filter Divisi / Departemen (Dua Arah dengan Nama Peminjam) -->
-          <div :class="['combo-wrap', { 'combo-wrap--open': dropdownDivisiTerbuka }]">
-            <div class="combo-input-box">
-              <DsInput
-                v-model="formPinjam.divisi"
-                label="Divisi / Departemen"
-                placeholder="Pilih / ketik divisi . . ."
-                @focus="bukaDropdownDivisi"
-                @input="onInputDivisi"
-                @blur="tutupDropdownDivisiTunda"
-              />
-              <button
-                type="button"
-                class="combo-toggle-btn"
-                aria-label="Tampilkan daftar divisi"
-                @mousedown.prevent="toggleDropdownDivisi"
-              >
-                <svg
-                  :class="['combo-chevron', { 'combo-chevron--open': dropdownDivisiTerbuka }]"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
+              <div class="combo-item-right">
+                <span
+                  :class="[
+                    'quota-mini-pill',
+                    infoKuotaKaryawan(k).penuh
+                      ? 'quota-mini-pill--full'
+                      : infoKuotaKaryawan(k).jumlahAktif > 0
+                        ? 'quota-mini-pill--warn'
+                        : 'quota-mini-pill--ok'
+                  ]"
                 >
-                  <path
-                    d="M5 7.5L10 12.5L15 7.5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </button>
-
-              <div v-if="dropdownDivisiTerbuka" class="combo-dropdown-menu">
-                <div v-if="divisiSaranTersaring.length > 0" class="combo-dropdown-list">
-                  <button
-                    v-for="div in divisiSaranTersaring"
-                    :key="div"
-                    type="button"
-                    :class="[
-                      'combo-dropdown-item',
-                      { 'combo-dropdown-item--active': formPinjam.divisi.trim().toLowerCase() === div.toLowerCase() }
-                    ]"
-                    @mousedown.prevent="pilihDivisi(div)"
-                  >
-                    <span class="combo-item-title">{{ div }}</span>
-                    <span
-                      v-if="formPinjam.divisi.trim().toLowerCase() === div.toLowerCase()"
-                      class="combo-check"
-                    >
-                      ✓
-                    </span>
-                  </button>
-                </div>
-                <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
-                  Divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong> tidak ditemukan.
-                </div>
+                  {{
+                    infoKuotaKaryawan(k).penuh
+                      ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
+                      : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
+                  }}
+                </span>
+                <span v-if="active" class="combo-check">✓</span>
               </div>
-            </div>
-          </div>
+            </template>
+            <template #empty>
+              <span v-if="formPinjam.divisi.trim() && !karyawanTerpilih">
+                Tidak ada karyawan di divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong>
+                <span v-if="formPinjam.namaPeminjam.trim()">
+                  yang cocok dengan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                </span>.
+              </span>
+              <span v-else>
+                Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
+              </span>
+            </template>
+          </DsCombobox>
+
+          <!-- Divisi / Departemen menggunakan DsCombobox (Filter Dua Arah dengan Nama Peminjam) -->
+          <DsCombobox
+            v-model="formPinjam.divisi"
+            label="Divisi / Departemen"
+            placeholder="Pilih / ketik divisi . . ."
+            aria-label="Tampilkan daftar divisi"
+            :items="divisiSaranTersaring"
+            :empty-danger="true"
+            @input="onInputDivisi"
+            @select="pilihDivisi"
+          >
+            <template #empty>
+              Divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong> tidak ditemukan.
+            </template>
+          </DsCombobox>
         </div>
 
         <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
@@ -636,6 +517,7 @@ import DsCard from '../components/Ds/DsCard.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
+import DsCombobox from '../components/Ds/DsCombobox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 
 // 1. Inisialisasi router, store, & composables
@@ -731,9 +613,6 @@ const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
 
-const dropdownAsetTerbuka = ref(false)
-const dropdownKaryawanTerbuka = ref(false)
-const dropdownDivisiTerbuka = ref(false)
 const boxTglPinjamRef = ref(null)
 const boxEstimasiKembaliRef = ref(null)
 
@@ -791,34 +670,10 @@ const asetTersediaModalTersaring = computed(() => {
   )
 })
 
-// Membuka dropdown aset dan menutup dropdown lain agar tidak bertumpuk
-function bukaDropdownAset() {
-  dropdownAsetTerbuka.value = true
-  dropdownKaryawanTerbuka.value = false
-  dropdownDivisiTerbuka.value = false
-}
-
-// Membuka atau menutup dropdown aset lewat tombol panah
-function toggleDropdownAset() {
-  dropdownAsetTerbuka.value = !dropdownAsetTerbuka.value
-  if (dropdownAsetTerbuka.value) {
-    dropdownKaryawanTerbuka.value = false
-    dropdownDivisiTerbuka.value = false
-  }
-}
-
-// Menutup dropdown aset dengan jeda singkat agar klik pada opsi sempat terbaca
-function tutupDropdownAsetTunda() {
-  setTimeout(() => {
-    dropdownAsetTerbuka.value = false
-  }, 150)
-}
-
-// Mengisi aset yang dipilih ke form lalu menutup dropdown aset
+// Mengisi kolom aset dengan unit yang dipilih dari DsCombobox
 function pilihAset(asetItem) {
   formPinjam.inputAset = `${asetItem.id} - ${asetItem.nama}`
   formPinjam.kodeAset = asetItem.id
-  dropdownAsetTerbuka.value = false
 }
 
 // Menghitung kuota peminjaman aktif milik satu karyawan
@@ -884,16 +739,13 @@ const karyawanSaranTersaring = computed(() => {
     (k) => `${k.nama} (${k.kode})`.toLowerCase() === kataNama || k.nama.toLowerCase() === kataNama
   )
 
-  // Jika nama karyawan sudah terpilih persis, tampilkan semua karyawan saat admin ingin mengganti
   if (persisSamaKaryawan) return daftarKaryawan.value
 
-  // Filter tahap 1: saring berdasarkan divisi jika kolom divisi sudah diisi/diketik
   let hasil = daftarKaryawan.value
   if (kataDivisi) {
     hasil = hasil.filter((k) => String(k.divisi || '').toLowerCase().includes(kataDivisi))
   }
 
-  // Filter tahap 2: saring lagi berdasarkan nama / kode / divisi yang diketik di kolom Nama Peminjam
   if (kataNama) {
     hasil = hasil.filter(
       (k) =>
@@ -907,63 +759,15 @@ const karyawanSaranTersaring = computed(() => {
   return hasil
 })
 
-// Membuka dropdown karyawan dan menutup dropdown lain
-function bukaDropdownKaryawan() {
-  dropdownKaryawanTerbuka.value = true
-  dropdownAsetTerbuka.value = false
-  dropdownDivisiTerbuka.value = false
-}
-
-// Membuka atau menutup dropdown karyawan lewat tombol panah
-function toggleDropdownKaryawan() {
-  dropdownKaryawanTerbuka.value = !dropdownKaryawanTerbuka.value
-  if (dropdownKaryawanTerbuka.value) {
-    dropdownAsetTerbuka.value = false
-    dropdownDivisiTerbuka.value = false
-  }
-}
-
-// Menutup dropdown karyawan dengan jeda singkat agar klik pada opsi sempat terbaca
-function tutupDropdownKaryawanTunda() {
-  setTimeout(() => {
-    dropdownKaryawanTerbuka.value = false
-  }, 150)
-}
-
-// Mengisi nama, kode, dan divisi karyawan secara otomatis saat salah satu karyawan dipilih
+// Mengisi nama, kode, dan divisi karyawan secara otomatis saat dipilih dari DsCombobox
 function pilihKaryawan(karyawanItem) {
   formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
   formPinjam.kodeKaryawan = karyawanItem.kode
   formPinjam.divisi = karyawanItem.divisi
-  dropdownKaryawanTerbuka.value = false
-}
-
-// Membuka dropdown divisi dan menutup dropdown lain
-function bukaDropdownDivisi() {
-  dropdownDivisiTerbuka.value = true
-  dropdownAsetTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
-}
-
-// Membuka atau menutup dropdown divisi lewat tombol panah
-function toggleDropdownDivisi() {
-  dropdownDivisiTerbuka.value = !dropdownDivisiTerbuka.value
-  if (dropdownDivisiTerbuka.value) {
-    dropdownAsetTerbuka.value = false
-    dropdownKaryawanTerbuka.value = false
-  }
-}
-
-// Menutup dropdown divisi dengan jeda singkat agar klik pada opsi sempat terbaca
-function tutupDropdownDivisiTunda() {
-  setTimeout(() => {
-    dropdownDivisiTerbuka.value = false
-  }, 150)
 }
 
 // Saat user mengetik di kolom divisi, reset karyawan terpilih jika divisinya sudah tidak cocok
 function onInputDivisi() {
-  dropdownDivisiTerbuka.value = true
   const kataDivisi = String(formPinjam.divisi || '').trim().toLowerCase()
   if (karyawanTerpilih.value) {
     const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
@@ -974,10 +778,9 @@ function onInputDivisi() {
   }
 }
 
-// Mengisi kolom divisi dari pilihan dropdown dan mereset peminjam jika beda divisi
+// Mengisi kolom divisi dari pilihan DsCombobox dan mereset peminjam jika beda divisi
 function pilihDivisi(divisiDipilih) {
   formPinjam.divisi = divisiDipilih
-  dropdownDivisiTerbuka.value = false
   if (karyawanTerpilih.value) {
     const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
     if (divisiKaryawan !== String(divisiDipilih).toLowerCase()) {
@@ -1009,7 +812,7 @@ watch(
   }
 )
 
-// Saat nama peminjam berubah: isi otomatis divisi jika cocok, tapi jangan hapus filter divisi yang sedang diketik manual
+// Saat nama peminjam berubah: isi otomatis divisi jika cocok, tapi pertahankan filter divisi manual
 watch(
   () => formPinjam.namaPeminjam,
   (nilaiBaru) => {
@@ -1028,9 +831,6 @@ watch(
 function bukaModalPinjam(asetAwal = null) {
   errorModal.value = ''
   pesanSukses.value = ''
-  dropdownAsetTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
-  dropdownDivisiTerbuka.value = false
   Object.assign(formPinjam, {
     inputAset: asetAwal ? `${asetAwal.id} - ${asetAwal.nama}` : '',
     kodeAset: asetAwal ? asetAwal.id : '',
@@ -1090,9 +890,6 @@ function simpanPeminjaman() {
     return
   }
 
-  dropdownAsetTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
-  dropdownDivisiTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
@@ -1419,93 +1216,7 @@ function simpanPengembalian() {
   gap: 4px;
 }
 
-/* Custom Combobox Dropdown */
-.combo-wrap {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-}
-
-.combo-wrap--open {
-  z-index: 65;
-}
-
-.combo-input-box {
-  position: relative !important;
-  width: 100%;
-}
-
-.combo-input-box :deep(input) {
-  padding-right: 34px !important;
-}
-
-.combo-toggle-btn {
-  position: absolute !important;
-  right: 8px;
-  bottom: 7px;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: #475569;
-  cursor: pointer;
-  z-index: 2;
-}
-
-.combo-toggle-btn:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
-}
-
-.combo-chevron {
-  transition: transform 0.15s ease;
-}
-
-.combo-chevron--open {
-  transform: rotate(180deg);
-}
-
-.combo-dropdown-menu {
-  position: absolute !important;
-  top: calc(100% + 2px);
-  left: 0;
-  right: 0;
-  z-index: 60;
-  background-color: #ffffff;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
-  overflow: hidden;
-}
-
-.combo-dropdown-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 175px;
-  overflow-y: auto;
-  padding: 2px 0;
-}
-
-.combo-dropdown-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin: 0;
-  background: transparent;
-  border: none;
-  font-family: inherit;
-  color: #0f172a;
-  text-align: left;
-  cursor: pointer;
-}
-
+/* Isi Slot Item DsCombobox */
 .combo-item-main {
   display: flex;
   flex-direction: column;
@@ -1560,38 +1271,11 @@ function simpanPengembalian() {
   color: #b91c1c;
 }
 
-.combo-dropdown-item:hover {
-  background-color: #2563eb;
-  color: #ffffff;
-}
-
-.combo-dropdown-item:hover .combo-item-sub,
-.combo-dropdown-item:hover .combo-check {
-  color: #e0e7ff;
-}
-
-.combo-dropdown-item--active {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-}
-
 .combo-check {
   font-size: 0.78rem;
   font-weight: 700;
   color: #2563eb;
   flex-shrink: 0;
-}
-
-.combo-dropdown-empty {
-  padding: 7px 10px;
-  font-size: 0.78rem;
-  line-height: 1.3;
-  color: #475569;
-}
-
-.combo-dropdown-empty--danger {
-  background-color: #fef2f2;
-  color: #b91c1c;
 }
 
 .quota-banner {
@@ -1731,10 +1415,6 @@ function simpanPengembalian() {
   .form-row-2 {
     grid-template-columns: 1fr !important;
     gap: 12px;
-  }
-
-  .combo-dropdown-list {
-    max-height: 150px;
   }
 }
 </style>

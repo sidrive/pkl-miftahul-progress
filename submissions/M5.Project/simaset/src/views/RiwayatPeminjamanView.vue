@@ -140,10 +140,14 @@
                       v-if="item.keperluan"
                       :class="[
                         'riwayat-note',
-                        isLogMaintenance(item) ? 'riwayat-note--danger' : 'riwayat-note--pinjam'
+                        isMaintenanceRingan(item)
+                          ? 'riwayat-note--warning'
+                          : isLogMaintenance(item)
+                            ? 'riwayat-note--danger'
+                            : 'riwayat-note--pinjam'
                       ]"
                     >
-                      <strong>{{ isLogMaintenance(item) ? 'Maintenance:' : 'Keperluan:' }}</strong>
+                      <strong>{{ isMaintenanceRingan(item) ? 'Perbaikan Ringan:' : isLogMaintenance(item) ? 'Maintenance:' : 'Keperluan:' }}</strong>
                       {{ item.keperluan }}
                     </div>
                     <div
@@ -157,7 +161,8 @@
                             : 'riwayat-note--kembali'
                       ]"
                     >
-                      <strong>Catatan Kembali:</strong> {{ ambilCatatanKembali(item) }}
+                      <strong>{{ isLogMaintenance(item) ? 'Hasil Perbaikan:' : 'Catatan Kembali:' }}</strong>
+                      {{ ambilCatatanKembali(item) }}
                       <span
                         v-if="tipeCatatanKembali(item) === 'danger'"
                         class="kondisi-kembali-tag kondisi-kembali-tag--danger"
@@ -199,7 +204,9 @@
                     :class="[
                       'status-pill',
                       item.status === 'Maintenance'
-                        ? 'status-pill--red'
+                        ? isMaintenanceRingan(item)
+                          ? 'status-pill--yellow'
+                          : 'status-pill--red'
                         : warnaStatus(item.status)
                     ]"
                   >
@@ -601,6 +608,10 @@ function ambilCatatanKembali(item) {
 
 function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
+}
+
+function isMaintenanceRingan(item) {
+  return isLogMaintenance(item) && String(item?.kondisiAwal || '').toLowerCase() === 'rusak ringan'
 }
 
 function tipeCatatanKembali(item) {

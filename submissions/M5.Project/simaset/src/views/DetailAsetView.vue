@@ -202,10 +202,14 @@
                         v-if="riwayat.keperluan"
                         :class="[
                           'riwayat-note',
-                          isLogMaintenance(riwayat) ? 'riwayat-note--danger' : 'riwayat-note--pinjam'
+                          isMaintenanceRingan(riwayat)
+                            ? 'riwayat-note--warning'
+                            : isLogMaintenance(riwayat)
+                              ? 'riwayat-note--danger'
+                              : 'riwayat-note--pinjam'
                         ]"
                       >
-                        <strong>{{ isLogMaintenance(riwayat) ? 'Maintenance:' : 'Keperluan:' }}</strong>
+                        <strong>{{ isMaintenanceRingan(riwayat) ? 'Perbaikan Ringan:' : isLogMaintenance(riwayat) ? 'Maintenance:' : 'Keperluan:' }}</strong>
                         {{ riwayat.keperluan }}
                       </div>
                       <div
@@ -262,7 +266,9 @@
                       :class="[
                         'status-pill',
                         riwayat.status === 'Maintenance'
-                          ? 'status-pill--red'
+                          ? isMaintenanceRingan(riwayat)
+                            ? 'status-pill--yellow'
+                            : 'status-pill--red'
                           : warnaStatus(riwayat.status)
                       ]"
                     >
@@ -294,89 +300,71 @@
         />
 
         <div class="form-row-2 peminjam-row">
-          <!-- Strict Autocomplete + Auto-Fill Nama Peminjam -->
-          <div class="combo-wrap">
-            <div class="combo-input-box">
-              <DsInput
-                v-model="formPinjam.namaPeminjam"
-                label="Nama Peminjam"
-                placeholder="Ketik nama / kode karyawan . . ."
-                @focus="bukaDropdownKaryawan"
-                @input="dropdownKaryawanTerbuka = true"
-                @blur="tutupDropdownKaryawanTunda"
-              />
-              <button
-                type="button"
-                class="combo-toggle-btn"
-                aria-label="Tampilkan daftar karyawan"
-                @mousedown.prevent="toggleDropdownKaryawan"
-              >
-                <svg
-                  :class="['combo-chevron', { 'combo-chevron--open': dropdownKaryawanTerbuka }]"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                >
-                  <path
-                    d="M5 7.5L10 12.5L15 7.5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </button>
-
-              <div v-if="dropdownKaryawanTerbuka" class="combo-dropdown-menu">
-                <div v-if="karyawanSaranTersaring.length > 0" class="combo-dropdown-list">
-                  <button
-                    v-for="k in karyawanSaranTersaring"
-                    :key="k.kode"
-                    type="button"
-                    :class="[
-                      'combo-dropdown-item',
-                      { 'combo-dropdown-item--active': formPinjam.kodeKaryawan === k.kode }
-                    ]"
-                    @mousedown.prevent="pilihKaryawan(k)"
-                  >
-                    <div class="combo-item-main">
-                      <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
-                      <span class="combo-item-sub">{{ k.divisi }}</span>
-                    </div>
-                    <div class="combo-item-right">
-                      <span
-                        :class="[
-                          'quota-mini-pill',
-                          infoKuotaKaryawan(k).penuh
-                            ? 'quota-mini-pill--full'
-                            : infoKuotaKaryawan(k).jumlahAktif > 0
-                              ? 'quota-mini-pill--warn'
-                              : 'quota-mini-pill--ok'
-                        ]"
-                      >
-                        {{
-                          infoKuotaKaryawan(k).penuh
-                            ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
-                            : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
-                        }}
-                      </span>
-                      <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
-                    </div>
-                  </button>
-                </div>
-                <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
-                  Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
-                </div>
+          <!-- Nama Peminjam menggunakan DsCombobox (Strict Autocomplete + Badge Kuota) -->
+          <DsCombobox
+            v-model="formPinjam.namaPeminjam"
+            label="Nama Peminjam"
+            placeholder="Ketik nama / kode karyawan . . ."
+            aria-label="Tampilkan daftar karyawan"
+            :items="karyawanSaranTersaring"
+            item-key="kode"
+            :item-active="(k) => formPinjam.kodeKaryawan === k.kode"
+            :empty-danger="true"
+            @select="pilihKaryawan"
+          >
+            <template #item="{ item: k, active }">
+              <div class="combo-item-main">
+                <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
+                <span class="combo-item-sub">{{ k.divisi }}</span>
               </div>
-            </div>
-          </div>
+              <div class="combo-item-right">
+                <span
+                  :class="[
+                    'quota-mini-pill',
+                    infoKuotaKaryawan(k).penuh
+                      ? 'quota-mini-pill--full'
+                      : infoKuotaKaryawan(k).jumlahAktif > 0
+                        ? 'quota-mini-pill--warn'
+                        : 'quota-mini-pill--ok'
+                  ]"
+                >
+                  {{
+                    infoKuotaKaryawan(k).penuh
+                      ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
+                      : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
+                  }}
+                </span>
+                <span v-if="active" class="combo-check">✓</span>
+              </div>
+            </template>
+            <template #empty>
+              <span v-if="formPinjam.divisi.trim() && !karyawanTerpilih">
+                Tidak ada karyawan di divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong>
+                <span v-if="formPinjam.namaPeminjam.trim()">
+                  yang cocok dengan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                </span>.
+              </span>
+              <span v-else>
+                Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
+              </span>
+            </template>
+          </DsCombobox>
 
-          <DsInput
+          <!-- Divisi / Departemen menggunakan DsCombobox (Filter Dua Arah dengan Nama Peminjam) -->
+          <DsCombobox
             v-model="formPinjam.divisi"
             label="Divisi / Departemen"
-            placeholder="Terisi otomatis dari data karyawan"
-          />
+            placeholder="Pilih / ketik divisi . . ."
+            aria-label="Tampilkan daftar divisi"
+            :items="divisiSaranTersaring"
+            :empty-danger="true"
+            @input="onInputDivisi"
+            @select="pilihDivisi"
+          >
+            <template #empty>
+              Divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong> tidak ditemukan.
+            </template>
+          </DsCombobox>
         </div>
 
         <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
@@ -704,6 +692,7 @@ import DsButton from '../components/Ds/DsButton.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
+import DsCombobox from '../components/Ds/DsCombobox.vue'
 
 // 1. Inisialisasi route, router, Pinia store, & composables
 const route = useRoute()
@@ -719,6 +708,7 @@ const teksTombolKembali = computed(() =>
   route.query.from === 'riwayat' ? 'Kembali ke Riwayat Peminjaman' : 'Kembali ke Daftar Aset'
 )
 
+// Mengarahkan kembali ke halaman asal beserta posisi halaman & filter pencarian terakhir
 function kembaliKeHalamanAsal() {
   const query = {}
   if (typeof route.query.page === 'string' && route.query.page) {
@@ -745,7 +735,7 @@ function kembaliKeHalamanAsal() {
   })
 }
 
-// 3. State notifikasi, modal, kalender mini, dan dropdown karyawan
+// 3. State notifikasi, modal, dan kalender mini
 const pesanSukses = ref('')
 const errorModal = ref('')
 const errorPerbaikan = ref('')
@@ -755,7 +745,6 @@ const modalMulaiPerbaikanTerbuka = ref(false)
 const modalSelesaiPerbaikanTerbuka = ref(false)
 const kalenderTerbuka = ref(false)
 const kalenderPerbaikanTerbuka = ref(false)
-const dropdownKaryawanTerbuka = ref(false)
 
 const patokanBulan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 const patokanBulanPerbaikan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -765,6 +754,7 @@ const namaBulan = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ]
 
+// Menyusun grid tanggal untuk 1 bulan pada kalender mini di dalam modal
 function bangunHariKalender(patokanDate, batasMin) {
   const thn = patokanDate.getFullYear()
   const bln = patokanDate.getMonth()
@@ -800,6 +790,7 @@ const daftarHariKalender = computed(() =>
   bangunHariKalender(patokanBulan.value, formPinjam.tglPinjam || '')
 )
 
+// Membuka atau menutup kalender mini estimasi kembali peminjaman
 function toggleKalenderEstimasi() {
   const sumber = formPinjam.estimasiKembali || formPinjam.tglPinjam
   if (sumber) {
@@ -811,6 +802,7 @@ function toggleKalenderEstimasi() {
   kalenderTerbuka.value = !kalenderTerbuka.value
 }
 
+// Menggeser bulan yang tampil pada kalender mini peminjaman
 function geserBulan(delta) {
   patokanBulan.value = new Date(
     patokanBulan.value.getFullYear(),
@@ -819,6 +811,7 @@ function geserBulan(delta) {
   )
 }
 
+// Mengisi tanggal estimasi kembali saat salah satu angka tanggal diklik
 function pilihTanggalKalender(sel) {
   if (!sel?.iso || sel.terlarang) return
   formPinjam.estimasiKembali = sel.iso
@@ -835,6 +828,7 @@ const daftarHariKalenderPerbaikan = computed(() =>
   bangunHariKalender(patokanBulanPerbaikan.value, formPerbaikan.tglMulai || '')
 )
 
+// Membuka atau menutup kalender mini estimasi selesai perbaikan
 function toggleKalenderPerbaikan() {
   const sumber = formPerbaikan.estimasiSelesai || formPerbaikan.tglMulai
   if (sumber) {
@@ -846,6 +840,7 @@ function toggleKalenderPerbaikan() {
   kalenderPerbaikanTerbuka.value = !kalenderPerbaikanTerbuka.value
 }
 
+// Menggeser bulan yang tampil pada kalender mini perbaikan
 function geserBulanPerbaikan(delta) {
   patokanBulanPerbaikan.value = new Date(
     patokanBulanPerbaikan.value.getFullYear(),
@@ -854,6 +849,7 @@ function geserBulanPerbaikan(delta) {
   )
 }
 
+// Mengisi tanggal estimasi selesai perbaikan saat salah satu tanggal diklik
 function pilihTanggalKalenderPerbaikan(sel) {
   if (!sel?.iso || sel.terlarang) return
   formPerbaikan.estimasiSelesai = sel.iso
@@ -866,20 +862,29 @@ function ambilCatatanKembali(item) {
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
 }
 
+// Mengecek apakah sebuah baris riwayat merupakan log perbaikan/maintenance
 function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
 }
 
+// Mengecek apakah log perbaikan berasal dari kondisi Rusak Ringan
+function isMaintenanceRingan(item) {
+  return isLogMaintenance(item) && String(item?.kondisiAwal || '').toLowerCase() === 'rusak ringan'
+}
+
+// Mengecek apakah transaksi punya tanggal estimasi kembali yang valid
 function punyaEstimasiKembali(item) {
   const est = String(item?.estimasiKembali || '').trim()
   return Boolean(est && est !== '-')
 }
 
+// Mengecek apakah peminjaman atau maintenance aktif sudah melewati tanggal estimasi
 function isRiwayatTerlambat(item) {
   if (!['Dipinjamkan', 'Maintenance'].includes(item?.status) || !punyaEstimasiKembali(item)) return false
   return String(item.estimasiKembali).trim() < ambilTanggalHariIniLokal()
 }
 
+// Menentukan warna kotak catatan kembali berdasarkan kondisi fisik / isi catatan
 function tipeCatatanKembali(item) {
   const kondisi = String(item?.kondisiKembali || '').toLowerCase()
   const catatan = ambilCatatanKembali(item).toLowerCase()
@@ -893,6 +898,7 @@ function tipeCatatanKembali(item) {
   return 'kembali'
 }
 
+// Menentukan teks badge status di tabel riwayat aset
 function labelRiwayatStatus(item) {
   if (item.status === 'Dikembalikan') {
     return isLogMaintenance(item) ? 'Selesai Perbaikan' : 'Selesai'
@@ -963,10 +969,29 @@ const formSelesaiPerbaikan = reactive({
   catatan: ''
 })
 
+// Menghitung kuota peminjaman aktif milik satu karyawan
 function infoKuotaKaryawan(karyawanItem) {
   return peminjamanStore.cekKuotaKaryawan(karyawanItem.kode, karyawanItem.nama)
 }
 
+// Daftar divisi unik yang diambil otomatis dari master data karyawan
+const daftarDivisiUnik = computed(() => {
+  const semuaDivisi = daftarKaryawan.value
+    .map((k) => String(k.divisi || '').trim())
+    .filter(Boolean)
+  return [...new Set(semuaDivisi)]
+})
+
+// Menyaring pilihan divisi sesuai teks yang diketik di kolom Divisi / Departemen
+const divisiSaranTersaring = computed(() => {
+  const kata = String(formPinjam.divisi || '').trim().toLowerCase()
+  if (!kata) return daftarDivisiUnik.value
+  const persisSama = daftarDivisiUnik.value.some((div) => div.toLowerCase() === kata)
+  if (persisSama) return daftarDivisiUnik.value
+  return daftarDivisiUnik.value.filter((div) => div.toLowerCase().includes(kata))
+})
+
+// Mencocokkan karyawan secara ketat dari teks input nama / kode karyawan
 function cariKaryawanDariInput(teksInput) {
   const bersih = teksInput.trim().replace(/\s+/g, ' ').toLowerCase()
   if (!bersih) return null
@@ -998,43 +1023,67 @@ const kuotaPeminjamTerpilih = computed(() => {
   )
 })
 
+// Menyaring daftar karyawan berdasarkan kolom Divisi yang diketik dan teks Nama Peminjam
 const karyawanSaranTersaring = computed(() => {
-  const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
-  if (!kata) return daftarKaryawan.value
-  const persisSama = daftarKaryawan.value.some(
-    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kata || k.nama.toLowerCase() === kata
+  const kataNama = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
+  const kataDivisi = String(formPinjam.divisi || '').trim().toLowerCase()
+
+  const persisSamaKaryawan = daftarKaryawan.value.some(
+    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kataNama || k.nama.toLowerCase() === kataNama
   )
-  if (persisSama) return daftarKaryawan.value
-  return daftarKaryawan.value.filter(
-    (k) =>
-      `${k.nama} (${k.kode})`.toLowerCase().includes(kata) ||
-      k.nama.toLowerCase().includes(kata) ||
-      k.kode.toLowerCase().includes(kata) ||
-      String(k.divisi || '').toLowerCase().includes(kata)
-  )
+
+  if (persisSamaKaryawan) return daftarKaryawan.value
+
+  let hasil = daftarKaryawan.value
+  if (kataDivisi) {
+    hasil = hasil.filter((k) => String(k.divisi || '').toLowerCase().includes(kataDivisi))
+  }
+
+  if (kataNama) {
+    hasil = hasil.filter(
+      (k) =>
+        `${k.nama} (${k.kode})`.toLowerCase().includes(kataNama) ||
+        k.nama.toLowerCase().includes(kataNama) ||
+        k.kode.toLowerCase().includes(kataNama) ||
+        String(k.divisi || '').toLowerCase().includes(kataNama)
+    )
+  }
+
+  return hasil
 })
 
-function bukaDropdownKaryawan() {
-  dropdownKaryawanTerbuka.value = true
-}
-
-function toggleDropdownKaryawan() {
-  dropdownKaryawanTerbuka.value = !dropdownKaryawanTerbuka.value
-}
-
-function tutupDropdownKaryawanTunda() {
-  setTimeout(() => {
-    dropdownKaryawanTerbuka.value = false
-  }, 150)
-}
-
+// Mengisi nama, kode, dan divisi karyawan secara otomatis saat dipilih dari DsCombobox
 function pilihKaryawan(karyawanItem) {
   formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
   formPinjam.kodeKaryawan = karyawanItem.kode
   formPinjam.divisi = karyawanItem.divisi
-  dropdownKaryawanTerbuka.value = false
 }
 
+// Saat user mengetik di kolom divisi, reset karyawan terpilih jika divisinya sudah tidak cocok
+function onInputDivisi() {
+  const kataDivisi = String(formPinjam.divisi || '').trim().toLowerCase()
+  if (karyawanTerpilih.value) {
+    const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
+    if (!kataDivisi || !divisiKaryawan.includes(kataDivisi)) {
+      formPinjam.namaPeminjam = ''
+      formPinjam.kodeKaryawan = ''
+    }
+  }
+}
+
+// Mengisi kolom divisi dari pilihan DsCombobox dan mereset peminjam jika beda divisi
+function pilihDivisi(divisiDipilih) {
+  formPinjam.divisi = divisiDipilih
+  if (karyawanTerpilih.value) {
+    const divisiKaryawan = String(karyawanTerpilih.value.divisi || '').toLowerCase()
+    if (divisiKaryawan !== String(divisiDipilih).toLowerCase()) {
+      formPinjam.namaPeminjam = ''
+      formPinjam.kodeKaryawan = ''
+    }
+  }
+}
+
+// Saat nama peminjam berubah: isi otomatis divisi jika cocok, tapi pertahankan filter divisi manual
 watch(
   () => formPinjam.namaPeminjam,
   (nilaiBaru) => {
@@ -1042,7 +1091,7 @@ watch(
     if (cocok) {
       formPinjam.kodeKaryawan = cocok.kode
       formPinjam.divisi = cocok.divisi
-    } else {
+    } else if (formPinjam.kodeKaryawan) {
       formPinjam.kodeKaryawan = ''
       formPinjam.divisi = ''
     }
@@ -1055,7 +1104,6 @@ function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
   kalenderTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
   Object.assign(formPinjam, {
     namaPeminjam: '',
     kodeKaryawan: '',
@@ -1087,7 +1135,7 @@ function simpanPeminjaman() {
     kodeAset: aset.value.id,
     kodePeminjam: karyawanTerpilih.value.kode,
     namaPeminjam: karyawanTerpilih.value.nama,
-    divisi: formPinjam.divisi.trim() || karyawanTerpilih.value.divisi,
+    divisi: karyawanTerpilih.value.divisi,
     tglPinjam: formPinjam.tglPinjam,
     estimasiKembali: formPinjam.estimasiKembali,
     keperluan: formPinjam.keperluan.trim()
@@ -1099,12 +1147,11 @@ function simpanPeminjaman() {
   }
 
   kalenderTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Berhasil mencatat peminjaman ${aset.value.nama} kepada ${karyawanTerpilih.value.nama}.`
 }
 
-// 11. Buka & Proses Modal Konfirmasi Pengembalian
+// 11. Buka Modal Konfirmasi Pengembalian
 function bukaModalKembali() {
   if (!transaksiAktif.value) return
   pesanSukses.value = ''
@@ -1113,6 +1160,7 @@ function bukaModalKembali() {
   modalKembaliTerbuka.value = true
 }
 
+// Memproses pengembalian aset beserta kondisi fisik dan catatannya
 function simpanPengembalian() {
   if (!transaksiAktif.value) return
   const catatanBersih = formKembali.catatan.trim()
@@ -1130,7 +1178,7 @@ function simpanPengembalian() {
   }
 }
 
-// 12. Buka & Proses Modal Perbaikan Teknisi (Khusus Admin Aset & Superadmin)
+// 12. Buka Modal Perbaikan Teknisi (Khusus Admin Aset & Superadmin)
 function bukaModalMulaiPerbaikan() {
   if (!aset.value || aset.value.status === 'Dipinjam') return
   errorPerbaikan.value = ''
@@ -1148,6 +1196,7 @@ function bukaModalMulaiPerbaikan() {
   modalMulaiPerbaikanTerbuka.value = true
 }
 
+// Menyimpan catatan mulai perbaikan & estimasi selesai teknisi
 function simpanMulaiPerbaikan() {
   errorPerbaikan.value = ''
   if (!formPerbaikan.tglMulai) {
@@ -1176,7 +1225,7 @@ function simpanMulaiPerbaikan() {
   pesanSukses.value = `Data perbaikan ${aset.value.nama} (${aset.value.id}) berhasil disimpan. Aset terkunci selama proses perbaikan.`
 }
 
-// 13. Buka & Proses Modal Selesai Perbaikan Aset (Khusus Admin Aset & Superadmin)
+// 13. Buka Modal Selesai Perbaikan Aset (Khusus Admin Aset & Superadmin)
 function bukaModalSelesaiPerbaikan() {
   if (!aset.value || aset.value.status !== 'Perbaikan') return
   pesanSukses.value = ''
@@ -1185,6 +1234,7 @@ function bukaModalSelesaiPerbaikan() {
   modalSelesaiPerbaikanTerbuka.value = true
 }
 
+// Menandai perbaikan selesai dan mengembalikan status aset menjadi Tersedia
 function simpanSelesaiPerbaikan() {
   if (!aset.value) return
   const hasil = peminjamanStore.selesaiPerbaikanAset(
@@ -1379,88 +1429,7 @@ function simpanSelesaiPerbaikan() {
   color: #ea580c;
 }
 
-/* Custom Combobox Nama Peminjam */
-.combo-wrap {
-  width: 100%;
-  min-width: 0;
-}
-
-.combo-input-box {
-  position: relative !important;
-  width: 100%;
-}
-
-.combo-input-box :deep(input) {
-  padding-right: 34px !important;
-}
-
-.combo-toggle-btn {
-  position: absolute !important;
-  right: 8px;
-  bottom: 7px;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: #475569;
-  cursor: pointer;
-  z-index: 2;
-}
-
-.combo-toggle-btn:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
-}
-
-.combo-chevron {
-  transition: transform 0.15s ease;
-}
-
-.combo-chevron--open {
-  transform: rotate(180deg);
-}
-
-.combo-dropdown-menu {
-  position: absolute !important;
-  top: calc(100% + 2px);
-  left: 0;
-  right: 0;
-  z-index: 60;
-  background-color: #ffffff;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
-  overflow: hidden;
-}
-
-.combo-dropdown-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 170px;
-  overflow-y: auto;
-  padding: 2px 0;
-}
-
-.combo-dropdown-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin: 0;
-  background: transparent;
-  border: none;
-  font-family: inherit;
-  color: #0f172a;
-  text-align: left;
-  cursor: pointer;
-}
-
+/* Isi Slot Item DsCombobox */
 .combo-item-main {
   display: flex;
   flex-direction: column;
@@ -1515,38 +1484,11 @@ function simpanSelesaiPerbaikan() {
   color: #b91c1c;
 }
 
-.combo-dropdown-item:hover {
-  background-color: #2563eb;
-  color: #ffffff;
-}
-
-.combo-dropdown-item:hover .combo-item-sub,
-.combo-dropdown-item:hover .combo-check {
-  color: #e0e7ff;
-}
-
-.combo-dropdown-item--active {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-}
-
 .combo-check {
   font-size: 0.78rem;
   font-weight: 700;
   color: #2563eb;
   flex-shrink: 0;
-}
-
-.combo-dropdown-empty {
-  padding: 7px 10px;
-  font-size: 0.78rem;
-  line-height: 1.3;
-  color: #475569;
-}
-
-.combo-dropdown-empty--danger {
-  background-color: #fef2f2;
-  color: #b91c1c;
 }
 
 /* Kotak Info Kuota Peminjaman */
@@ -1794,14 +1736,6 @@ function simpanSelesaiPerbaikan() {
   .tanggal-pinjam-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-  }
-
-  .combo-dropdown-list {
-    max-height: 150px;
-  }
-
-  .combo-dropdown-item {
-    padding: 7px 9px;
   }
 
   .combo-item-title {

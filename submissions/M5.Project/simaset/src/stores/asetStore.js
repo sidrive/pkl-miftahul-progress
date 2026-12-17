@@ -1,6 +1,13 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
+const KEY_COUNTER_ASET = 'simaset_last_aset_id'
+
+function ambilAngkaKodeAset(kode) {
+  const angka = parseInt(String(kode || '').replace(/^AST-/i, ''), 10)
+  return !isNaN(angka) && angka > 0 ? angka : 0
+}
+
 // Data awal aset perusahaan (muncul otomatis jika localStorage masih kosong)
 const dataAwalAset = [
   {
@@ -81,6 +88,38 @@ export const useAsetStore = defineStore('aset', () => {
     localStorage.setItem('simaset_aset', JSON.stringify(daftarAset.value))
   }
 
+  function hitungNomorTertinggi() {
+    const maxAset = daftarAset.value.reduce(
+      (max, item) => Math.max(max, ambilAngkaKodeAset(item.id)),
+      0
+    )
+
+    let maxRiwayat = 0
+    try {
+      const riwayatTersimpan = localStorage.getItem('simaset_peminjaman')
+      if (riwayatTersimpan) {
+        const daftarRiwayat = JSON.parse(riwayatTersimpan)
+        if (Array.isArray(daftarRiwayat)) {
+          maxRiwayat = daftarRiwayat.reduce(
+            (max, item) => Math.max(max, ambilAngkaKodeAset(item.kodeAset)),
+            0
+          )
+        }
+      }
+    } catch {
+      maxRiwayat = 0
+    }
+
+    const maxCounter = parseInt(localStorage.getItem(KEY_COUNTER_ASET) || '0', 10)
+    return Math.max(maxAset, maxRiwayat, isNaN(maxCounter) ? 0 : maxCounter)
+  }
+
+  function perbaruiCounterAset(angkaBaru = 0) {
+    const tertinggi = Math.max(hitungNomorTertinggi(), angkaBaru)
+    localStorage.setItem(KEY_COUNTER_ASET, String(tertinggi))
+    return tertinggi
+  }
+
   // 2. Muat data aset dari localStorage (atau isi dengan data awal jika belum ada)
   function muatAset() {
     const tersimpan = localStorage.getItem('simaset_aset')
@@ -90,6 +129,7 @@ export const useAsetStore = defineStore('aset', () => {
       daftarAset.value = dataAwalAset
       simpanKeStorage()
     }
+    perbaruiCounterAset()
     sudahDimuat.value = true
   }
 
@@ -152,36 +192,38 @@ export const useAsetStore = defineStore('aset', () => {
     return daftarAset.value.find((a) => a.id.toLowerCase() === String(id).toLowerCase()) || null
   }
 
-  // Generator kode aset berikutnya (AST-007, dst.)
+  // Generator kode aset berikutnya (permanen, tidak pernah mengulang ID yang sudah pernah dipakai)
   function buatIdOtomatis() {
-    const maxAngka = daftarAset.value.reduce((max, item) => {
-      const angka = parseInt(item.id.replace('AST-', ''), 10)
-      return !isNaN(angka) && angka > max ? angka : max
-    }, 0)
-    return `AST-${String(maxAngka + 1).padStart(3, '0')}`
+    const tertinggi = hitungNomorTertinggi()
+    return `AST-${String(tertinggi + 1).padStart(3, '0')}`
   }
 
   // 6. Actions CRUD Aset
   function tambahAset(dataBaru) {
+    const idBersih = dataBaru.id.trim().toUpperCase()
     daftarAset.value.unshift({
       ...dataBaru,
-      id: dataBaru.id.trim().toUpperCase()
+      id: idBersih
     })
     simpanKeStorage()
+    perbaruiCounterAset(ambilAngkaKodeAset(idBersih))
   }
 
   function ubahAset(idLama, dataUpdate) {
     const index = daftarAset.value.findIndex((a) => a.id === idLama)
     if (index !== -1) {
+      const idBersih = dataUpdate.id.trim().toUpperCase()
       daftarAset.value[index] = {
         ...dataUpdate,
-        id: dataUpdate.id.trim().toUpperCase()
+        id: idBersih
       }
       simpanKeStorage()
+      perbaruiCounterAset(ambilAngkaKodeAset(idBersih))
     }
   }
 
   function hapusAset(id) {
+    perbaruiCounterAset(ambilAngkaKodeAset(id))
     daftarAset.value = daftarAset.value.filter((a) => a.id !== id)
     simpanKeStorage()
   }

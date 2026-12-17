@@ -121,15 +121,15 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     )
   }
 
-  function maintenanceAktifByAset(kodeAset) {
+  function maintenanceAktifByAset(kodeAset, namaAset = '') {
     const target = normalisasiTeks(kodeAset)
+    const targetNama = normalisasiTeks(namaAset)
     return (
-      daftarPeminjaman.value.find(
-        (p) =>
-          normalisasiTeks(p.kodeAset) === target &&
-          (p.status === 'Maintenance' || p.isMaintenance) &&
-          !p.tglKembali
-      ) || null
+      daftarPeminjaman.value.find((p) => {
+        const cocokKode = normalisasiTeks(p.kodeAset) === target
+        const cocokNama = !targetNama || normalisasiTeks(p.namaAset) === targetNama
+        return cocokKode && cocokNama && (p.status === 'Maintenance' || p.isMaintenance) && !p.tglKembali
+      }) || null
     )
   }
 
@@ -308,7 +308,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true, data: transaksiBaru }
   }
 
-  // 6. Action Kembalikan Aset (terpusat: otomatis buat log Maintenance jika kondisi 'Rusak Berat')
+  // 6. Action Kembalikan Aset (otomatis buat log atas nama Admin Peminjaman jika kondisi 'Rusak Berat')
   function kembalikanAset(idTransaksi, catatanKembali = '', kondisiTerbaru = '') {
     const index = daftarPeminjaman.value.findIndex((p) => p.id === idTransaksi)
     if (index === -1) {
@@ -336,22 +336,23 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       status: 'Dikembalikan'
     }
 
-    // Jika dikembalikan dalam kondisi Rusak Berat, otomatis sisipkan log Maintenance merah
+    // Tahap 1: Saat baru dikembalikan Rusak Berat, tercatat dari Admin Peminjaman (belum diperbaiki Admin Aset)
     if (statusSetelahKembali === 'Perbaikan') {
       daftarPeminjaman.value.unshift({
         id: `MNT-${Date.now()}`,
         kodeAset: transaksi.kodeAset,
         namaAset: transaksi.namaAset,
         kodePeminjam: 'MAINTENANCE',
-        namaPeminjam: 'Tim Maintenance / IT',
-        divisi: 'Perbaikan Inventaris',
+        namaPeminjam: 'Admin Peminjaman',
+        divisi: 'Menunggu Perbaikan Admin Aset',
         tglPinjam: hariIni,
         estimasiKembali: '',
         tglKembali: '',
         keperluan: catatanBersih
-          ? `Barang rusak dan lagi diperbaiki (${catatanBersih})`
-          : 'Barang rusak dan lagi diperbaiki',
+          ? `Dilaporkan rusak berat (${catatanBersih})`
+          : 'Dilaporkan rusak berat (menunggu diperbaiki Admin Aset)',
         catatanPengembalian: '',
+        kondisiAwal: 'Rusak Berat',
         isMaintenance: true,
         status: 'Maintenance'
       })
@@ -370,7 +371,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true, statusAset: statusSetelahKembali, kondisiKembali: kondisiFinal }
   }
 
-  // 7. Action Perbaikan Aset (Khusus Admin Aset / Teknisi -> mulai perbaikan baru ATAU lengkapi estimasi & tindakan pada Maintenance aktif)
+  // 7. Action Perbaikan Aset (Tahap 2: Admin Aset memproses -> cocokkan kode DAN nama aset)
   function mulaiPerbaikanAset(payload) {
     asetStore.muatAset()
     const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
@@ -386,10 +387,13 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     const estimasiSelesai = String(payload.estimasiSelesai || '').trim()
     const catatanPerbaikan = String(payload.catatan || '').trim()
     const targetKode = normalisasiTeks(asetTarget.id)
+    const targetNama = normalisasiTeks(asetTarget.nama)
+    const kondisiMasuk = asetTarget.kondisi || 'Rusak Berat'
 
     const indexLogAktif = daftarPeminjaman.value.findIndex(
       (p) =>
         normalisasiTeks(p.kodeAset) === targetKode &&
+        normalisasiTeks(p.namaAset) === targetNama &&
         (p.status === 'Maintenance' || p.isMaintenance) &&
         !p.tglKembali
     )
@@ -398,9 +402,12 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       const logLama = daftarPeminjaman.value[indexLogAktif]
       daftarPeminjaman.value[indexLogAktif] = {
         ...logLama,
+        namaPeminjam: 'Admin Aset',
+        divisi: 'Perbaikan Inventaris',
         tglPinjam: tglMulai,
         estimasiKembali: estimasiSelesai || logLama.estimasiKembali || '-',
         keperluan: catatanPerbaikan || logLama.keperluan,
+        kondisiAwal: logLama.kondisiAwal || kondisiMasuk,
         isMaintenance: true,
         status: 'Maintenance'
       }
@@ -410,7 +417,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         kodeAset: asetTarget.id,
         namaAset: asetTarget.nama,
         kodePeminjam: 'MAINTENANCE',
-        namaPeminjam: 'Tim Maintenance / IT',
+        namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: tglMulai,
         estimasiKembali: estimasiSelesai || '-',
@@ -418,6 +425,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         keperluan: catatanPerbaikan || 'Sedang dilakukan pengecekan dan perbaikan aset',
         catatanKembali: '',
         catatanPengembalian: '',
+        kondisiAwal: kondisiMasuk,
         kondisiKembali: '',
         isMaintenance: true,
         status: 'Maintenance'
@@ -436,7 +444,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true }
   }
 
-  // 8. Action Selesai Perbaikan Aset (Membuka kembali status Tersedia & mencatat hasil perbaikan di riwayat)
+  // 8. Action Selesai Perbaikan Aset (cocokkan kode DAN nama aset agar tidak menimpa log lama)
   function selesaiPerbaikanAset(kodeAset, catatanSelesai = '', kondisiTerbaru = 'Baik') {
     asetStore.muatAset()
     const asetTarget = asetStore.ambilAsetById(kodeAset)
@@ -451,9 +459,11 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       `Perbaikan selesai, kondisi aset diperbarui menjadi ${kondisiTerbaru}`
 
     const targetKode = normalisasiTeks(kodeAset)
+    const targetNama = normalisasiTeks(asetTarget.nama)
     const indexLogAktif = daftarPeminjaman.value.findIndex(
       (p) =>
         normalisasiTeks(p.kodeAset) === targetKode &&
+        normalisasiTeks(p.namaAset) === targetNama &&
         (p.status === 'Maintenance' || p.isMaintenance) &&
         !p.tglKembali
     )
@@ -462,9 +472,12 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       const logLama = daftarPeminjaman.value[indexLogAktif]
       daftarPeminjaman.value[indexLogAktif] = {
         ...logLama,
+        namaPeminjam: 'Admin Aset',
+        divisi: 'Perbaikan Inventaris',
         tglKembali: hariIni,
         catatanKembali: catatanBersih,
         catatanPengembalian: catatanBersih,
+        kondisiAwal: logLama.kondisiAwal || asetTarget.kondisi || 'Rusak Berat',
         kondisiKembali: kondisiTerbaru,
         isMaintenance: true,
         status: 'Dikembalikan'
@@ -475,7 +488,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         kodeAset: asetTarget.id,
         namaAset: asetTarget.nama,
         kodePeminjam: 'MAINTENANCE',
-        namaPeminjam: 'Tim Maintenance / IT',
+        namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: hariIni,
         estimasiKembali: '-',
@@ -483,6 +496,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         keperluan: 'Perbaikan & pemeliharaan kondisi aset',
         catatanKembali: catatanBersih,
         catatanPengembalian: catatanBersih,
+        kondisiAwal: asetTarget.kondisi || 'Rusak Berat',
         kondisiKembali: kondisiTerbaru,
         isMaintenance: true,
         status: 'Dikembalikan'

@@ -5,6 +5,12 @@ import { labelRoleTampil } from './useAuth'
 const daftarKaryawan = ref([])
 const sudahDimuat = ref(false)
 const ROLE_ADMIN_WAJIB_ADA = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin_karyawan']
+const KEY_COUNTER_KARYAWAN = 'simaset_last_karyawan_id'
+
+function ambilAngkaKodeKaryawan(kode) {
+  const angka = parseInt(String(kode || '').replace(/^KRY-/i, ''), 10)
+  return !isNaN(angka) && angka > 0 ? angka : 0
+}
 
 const dataAwalKaryawan = [
   {
@@ -76,6 +82,38 @@ function simpanKeStorage() {
   localStorage.setItem('simaset_karyawan', JSON.stringify(daftarKaryawan.value))
 }
 
+function hitungNomorTertinggi() {
+  const maxKaryawan = daftarKaryawan.value.reduce(
+    (max, item) => Math.max(max, ambilAngkaKodeKaryawan(item.kode)),
+    0
+  )
+
+  let maxRiwayat = 0
+  try {
+    const riwayatTersimpan = localStorage.getItem('simaset_peminjaman')
+    if (riwayatTersimpan) {
+      const daftarRiwayat = JSON.parse(riwayatTersimpan)
+      if (Array.isArray(daftarRiwayat)) {
+        maxRiwayat = daftarRiwayat.reduce(
+          (max, item) => Math.max(max, ambilAngkaKodeKaryawan(item.kodePeminjam)),
+          0
+        )
+      }
+    }
+  } catch {
+    maxRiwayat = 0
+  }
+
+  const maxCounter = parseInt(localStorage.getItem(KEY_COUNTER_KARYAWAN) || '0', 10)
+  return Math.max(maxKaryawan, maxRiwayat, isNaN(maxCounter) ? 0 : maxCounter)
+}
+
+function perbaruiCounterKaryawan(angkaBaru = 0) {
+  const tertinggi = Math.max(hitungNomorTertinggi(), angkaBaru)
+  localStorage.setItem(KEY_COUNTER_KARYAWAN, String(tertinggi))
+  return tertinggi
+}
+
 export function useKaryawan() {
   // 2. Muat data karyawan dari localStorage + migrasi otomatis akun demo
   function muatKaryawan() {
@@ -118,6 +156,7 @@ export function useKaryawan() {
       daftarKaryawan.value = dataAwalKaryawan
       simpanKeStorage()
     }
+    perbaruiCounterKaryawan()
     sudahDimuat.value = true
   }
 
@@ -142,27 +181,28 @@ export function useKaryawan() {
     ).length
   }
 
+  // Generator kode karyawan berikutnya (permanen, tidak pernah mengulang ID yang sudah pernah dipakai)
   function buatKodeOtomatis() {
-    const maxAngka = daftarKaryawan.value.reduce((max, item) => {
-      const angka = parseInt(item.kode.replace('KRY-', ''), 10)
-      return !isNaN(angka) && angka > max ? angka : max
-    }, 0)
-    return `KRY-${String(maxAngka + 1).padStart(2, '0')}`
+    const tertinggi = hitungNomorTertinggi()
+    return `KRY-${String(tertinggi + 1).padStart(2, '0')}`
   }
 
   // 4. CRUD Karyawan dengan proteksi minimal 1 admin per role
   function tambahKaryawan(dataBaru) {
-    const emailBersih = (dataBaru.email || `${dataBaru.kode.toLowerCase()}@simaset.id`)
+    const kodeBersih = String(dataBaru.kode || '').trim().toUpperCase()
+    const emailBersih = (dataBaru.email || `${kodeBersih.toLowerCase()}@simaset.id`)
       .trim()
       .toLowerCase()
 
     daftarKaryawan.value.push({
       ...dataBaru,
+      kode: kodeBersih,
       email: emailBersih,
       password:
         dataBaru.password && dataBaru.password.length >= 6 ? dataBaru.password : '123456'
     })
     simpanKeStorage()
+    perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(kodeBersih))
   }
 
   function ubahKaryawan(kodeLama, dataUpdate) {
@@ -183,16 +223,19 @@ export function useKaryawan() {
       }
     }
 
-    const emailBersih = (dataUpdate.email || `${dataUpdate.kode.toLowerCase()}@simaset.id`)
+    const kodeBersih = String(dataUpdate.kode || '').trim().toUpperCase()
+    const emailBersih = (dataUpdate.email || `${kodeBersih.toLowerCase()}@simaset.id`)
       .trim()
       .toLowerCase()
 
     daftarKaryawan.value[index] = {
       ...dataUpdate,
+      kode: kodeBersih,
       role: roleBaru,
       email: emailBersih
     }
     simpanKeStorage()
+    perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(kodeBersih))
     return { sukses: true }
   }
 
@@ -208,6 +251,7 @@ export function useKaryawan() {
       }
     }
 
+    perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(target.kode))
     daftarKaryawan.value = daftarKaryawan.value.filter((k) => k.kode !== kode)
     simpanKeStorage()
     return { sukses: true }

@@ -157,7 +157,19 @@
         </div>
 
         <div class="form-row-2">
-          <DsSelect v-model="pilihanDivisiModal" label="Divisi" :options="opsiDivisiModal" />
+          <DsCombobox
+            v-model="form.divisi"
+            label="Divisi"
+            placeholder="Pilih / ketik divisi . . ."
+            aria-label="Tampilkan daftar divisi"
+            :items="divisiSaranTersaring"
+            @select="pilihDivisi"
+          >
+            <template #empty>
+              Divisi baru <strong>"{{ form.divisi.trim() }}"</strong> akan otomatis ditambahkan saat disimpan.
+            </template>
+          </DsCombobox>
+
           <DsSelect
             v-model="form.role"
             label="Hak Akses (Role)"
@@ -169,13 +181,6 @@
         <p v-if="kunciDropdownRole" class="role-lock-hint">
           {{ pesanKunciRole }}
         </p>
-
-        <DsInput
-          v-if="pilihanDivisiModal === '__BARU__'"
-          v-model="divisiBaru"
-          label="Nama Divisi Baru"
-          placeholder="Contoh: Divisi Operasional"
-        />
 
         <div class="form-field">
           <label class="form-label">Alamat Lengkap</label>
@@ -225,6 +230,38 @@
         </div>
       </form>
     </DsModal>
+
+    <!-- Modal Konfirmasi Hapus Karyawan -->
+    <DsModal
+      v-model="modalHapusTerbuka"
+      title="Hapus Karyawan?"
+      subtitle="Data karyawan yang dihapus tidak dapat dikembalikan lagi."
+    >
+      <div class="hapus-confirm-box">
+        <p class="hapus-confirm-text">
+          Yakin ingin menghapus karyawan <strong>{{ form.nama }}</strong> ({{ form.kode }})?
+        </p>
+      </div>
+
+      <div class="form-actions">
+        <DsButton
+          type="button"
+          variant="secondary"
+          size="medium"
+          @click="modalHapusTerbuka = false"
+        >
+          Batal
+        </DsButton>
+        <DsButton
+          type="button"
+          variant="danger"
+          size="medium"
+          @click="eksekusiHapusKaryawan"
+        >
+          Ya, Hapus Karyawan
+        </DsButton>
+      </div>
+    </DsModal>
   </div>
 </template>
 
@@ -238,6 +275,7 @@ import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
+import DsCombobox from '../components/Ds/DsCombobox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
@@ -296,13 +334,12 @@ watch(halamanAktif, () => {
   router.replace({ query: susunQueryHalaman() })
 })
 
-// 3. State untuk kontrol modal (mode tambah/edit, proteksi role minimal 1 orang, & input khusus)
+// 3. State untuk kontrol modal (mode tambah/edit, konfirmasi hapus, proteksi role minimal 1 orang, & input khusus)
 const modalTerbuka = ref(false)
+const modalHapusTerbuka = ref(false)
 const modeEdit = ref(false)
 const kodeAsliEdit = ref('')
 const roleAsliEdit = ref('staff')
-const pilihanDivisiModal = ref('Divisi IT')
-const divisiBaru = ref('')
 const passwordBaru = ref('')
 const errorModal = ref('')
 const suksesModal = ref('')
@@ -348,12 +385,33 @@ const pesanKunciRole = computed(() => {
 const form = reactive({
   kode: '',
   nama: '',
-  divisi: 'Divisi IT',
+  divisi: '',
   role: 'staff',
   alamat: '',
   email: '',
   password: '123456'
 })
+
+// Helper merapikan teks & mencegah duplikat beda huruf besar/kecil pada divisi
+function rapikanNilaiDenganDaftar(nilaiInput, daftarAcuan) {
+  const bersih = String(nilaiInput || '').trim().replace(/\s+/g, ' ')
+  if (!bersih) return ''
+  const sama = daftarAcuan.find((item) => item.toLowerCase() === bersih.toLowerCase())
+  return sama || bersih
+}
+
+// Saran divisi untuk DsCombobox di dalam modal Tambah / Edit Karyawan
+const divisiSaranTersaring = computed(() => {
+  const kata = String(form.divisi || '').trim().toLowerCase()
+  if (!kata) return daftarDivisiUnik.value
+  const persisSama = daftarDivisiUnik.value.some((d) => d.toLowerCase() === kata)
+  if (persisSama) return daftarDivisiUnik.value
+  return daftarDivisiUnik.value.filter((d) => d.toLowerCase().includes(kata))
+})
+
+function pilihDivisi(divisiDipilih) {
+  form.divisi = divisiDipilih
+}
 
 // 5. Pilihan hak akses untuk dropdown Role (Admin 3 tidak bisa membuat akun Superadmin baru)
 const opsiRole = [
@@ -432,7 +490,7 @@ const karyawanPerHalaman = computed(() => {
   return karyawanTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 11. Susun opsi dropdown filter (dengan jumlah karyawan tiap divisi) & dropdown divisi modal secara dinamis
+// 11. Susun opsi dropdown filter (dengan jumlah karyawan tiap divisi) secara dinamis
 const opsiFilterDivisi = computed(() => {
   const daftar = daftarKaryawan.value
   return [
@@ -443,11 +501,6 @@ const opsiFilterDivisi = computed(() => {
     })
   ]
 })
-
-const opsiDivisiModal = computed(() => [
-  ...daftarDivisiUnik.value.map((d) => ({ value: d, label: d })),
-  { value: '__BARU__', label: '+ Tambah Divisi Baru...' }
-])
 
 // 12. Tentukan warna badge pill berdasarkan role karyawan
 function warnaRole(role) {
@@ -466,17 +519,17 @@ function bukaModalTambah() {
   roleAsliEdit.value = 'staff'
   errorModal.value = ''
   suksesModal.value = ''
+  modalHapusTerbuka.value = false
   const kodeBaru = buatKodeOtomatis()
   Object.assign(form, {
     kode: kodeBaru,
     nama: '',
+    divisi: '',
     role: 'staff',
     alamat: '',
     email: `${kodeBaru.toLowerCase()}@simaset.id`,
     password: '123456'
   })
-  pilihanDivisiModal.value = daftarDivisiUnik.value[0] || 'Divisi IT'
-  divisiBaru.value = ''
   passwordBaru.value = ''
   modalTerbuka.value = true
 }
@@ -488,14 +541,13 @@ function bukaModalEdit(item) {
   roleAsliEdit.value = String(item.role || 'staff').toLowerCase()
   errorModal.value = ''
   suksesModal.value = ''
+  modalHapusTerbuka.value = false
   Object.assign(form, {
     ...item,
     role: String(item.role || 'staff').toLowerCase(),
     email: item.email || `${item.kode.toLowerCase()}@simaset.id`,
     password: item.password || '123456'
   })
-  pilihanDivisiModal.value = item.divisi
-  divisiBaru.value = ''
   passwordBaru.value = ''
   modalTerbuka.value = true
 }
@@ -518,8 +570,7 @@ function simpanKaryawan() {
     return
   }
 
-  const divisiFinal =
-    pilihanDivisiModal.value === '__BARU__' ? divisiBaru.value.trim() : pilihanDivisiModal.value
+  const divisiFinal = rapikanNilaiDenganDaftar(form.divisi, daftarDivisiUnik.value)
   if (!divisiFinal) {
     errorModal.value = 'Nama divisi wajib dipilih atau diisi.'
     return
@@ -623,7 +674,7 @@ function resetPasswordKaryawan() {
   suksesModal.value = `Password ${form.nama} siap direset ke "123456". Klik "Simpan Data" untuk menerapkan.`
 }
 
-// 17. Hapus karyawan dengan proteksi akun login, hierarki Superadmin, minimal 1 admin per role, & peminjaman aktif
+// 17. Validasi proteksi sebelum membuka modal konfirmasi hapus karyawan
 function hapusKaryawan() {
   if (sedangEditAkunSendiri.value) {
     errorModal.value = 'Akun yang sedang dipakai login tidak dapat dihapus!'
@@ -649,14 +700,19 @@ function hapusKaryawan() {
     return
   }
 
-  if (!confirm(`Yakin ingin menghapus karyawan ${form.nama} (${form.kode})?`)) return
+  modalHapusTerbuka.value = true
+}
 
+// 18. Menjalankan penghapusan karyawan setelah dikonfirmasi melalui DsModal
+function eksekusiHapusKaryawan() {
   const hasilHapus = hapusKaryawanByKode(kodeAsliEdit.value)
   if (!hasilHapus.sukses) {
     errorModal.value = hasilHapus.pesan
+    modalHapusTerbuka.value = false
     return
   }
 
+  modalHapusTerbuka.value = false
   jalankanFilter(true)
   modalTerbuka.value = false
 }
@@ -722,6 +778,21 @@ function hapusKaryawan() {
   border-radius: 6px;
   padding: 7px 10px;
   line-height: 1.4;
+}
+
+.hapus-confirm-box {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+}
+
+.hapus-confirm-text {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #991b1b;
+  line-height: 1.5;
 }
 
 .filter-select-row {
