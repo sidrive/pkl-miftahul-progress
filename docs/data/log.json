@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-17",
+    "task": "M6.W1.T",
+    "status": "done",
+    "capaian": "saya lanjut *polish* form, merapikan komponen dropdown autofill, menyeragamkan modal konfirmasi hapus, dan memperbaiki alur pencatatan riwayat perbaikan aset serta penomoran ID otomatis pada aplikasi `simaset`:",
+    "kesulitan": "banyak bug yang saya temukan pada aplikas `siamset`, jadi waktu saya tes dan debugging sebagian bug keliatan sepele, tapi menurut saya itu harursnya ada pengaruhnya. salah satunya sempat nemu tombol **Hapus Aset** gak nampilin popup dan malah loncat ke **Detail Aset** karna footer tombol masih di dalam `<form>` jadi ikut ke-submit. Selain itu log perbaikan aset baru sempat bentrok dengan log lama barang yang sudah dihapus karena sama sama memakai kode yang sama, laporan **Rusak Berat** saat pengembalian langsung tertulis **Tim Maintenance / IT** padahal belum diproses **Admin Aset**, dan kode yang dihapus dan dipakai lagi sempat muncul lagi waktu barang yang dihapus belum punya riwayat."
+  },
+  {
     "date": "2026-12-16",
     "task": "M6.W1.T",
     "status": "done",
