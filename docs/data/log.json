@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-18",
+    "task": "M6.W1.T3",
+    "status": "---",
+    "capaian": "evaluasi untuk minggu ini di-skip dan digeser ke minggu depan, jadi saya lanjut testing nyari bug dan *polish* aplikasi `simaset`:",
+    "kesulitan": "---"
+  },
+  {
     "date": "2026-12-17",
     "task": "M6.W1.T",
     "status": "done",
