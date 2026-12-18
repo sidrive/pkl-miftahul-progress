@@ -1,5 +1,5 @@
 <template>
-  <div :class="['ds-combo-wrap', { 'ds-combo-wrap--open': terbuka }]">
+  <div ref="rootRef" :class="['ds-combo-wrap', { 'ds-combo-wrap--open': terbuka }]">
     <div class="ds-combo-input-box">
       <DsInput
         :model-value="modelValue"
@@ -70,8 +70,16 @@
   </div>
 </template>
 
-<script setup>
+<!-- State modul bersama agar hanya 1 DsCombobox yang terbuka dalam satu waktu -->
+<script>
 import { ref } from 'vue'
+
+let urutanCombo = 0
+const activeComboId = ref(null)
+</script>
+
+<script setup>
+import { ref as localRef, computed, onMounted, onBeforeUnmount } from 'vue'
 import DsInput from './DsInput.vue'
 
 // 1. Properti yang bisa dikirim dari halaman pemakai komponen
@@ -125,7 +133,42 @@ const props = defineProps({
 // 2. Event yang dikirim kembali ke halaman pemakai
 const emit = defineEmits(['update:modelValue', 'select', 'focus', 'input', 'blur'])
 
-const terbuka = ref(false)
+const rootRef = localRef(null)
+const comboId = ++urutanCombo
+const terbuka = computed(() => activeComboId.value === comboId)
+let timerBlur = null
+
+function bukaDropdown() {
+  clearTimeout(timerBlur)
+  activeComboId.value = comboId
+}
+
+function tutupDropdown() {
+  clearTimeout(timerBlur)
+  if (activeComboId.value === comboId) {
+    activeComboId.value = null
+  }
+}
+
+// Tutup dropdown saat klik di luar komponen (berguna jika dibuka lewat tombol panah)
+function handleClickOutside(event) {
+  if (!terbuka.value || !rootRef.value) return
+  if (!rootRef.value.contains(event.target)) {
+    tutupDropdown()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', handleClickOutside)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(timerBlur)
+  document.removeEventListener('mousedown', handleClickOutside)
+  if (activeComboId.value === comboId) {
+    activeComboId.value = null
+  }
+})
 
 // Meneruskan perubahan teks ketikan ke v-model milik parent
 function handleUpdateValue(nilai) {
@@ -135,21 +178,24 @@ function handleUpdateValue(nilai) {
 // Membuka dropdown saat kotak input diklik/difokuskan
 function handleFocus(event) {
   if (props.disabled) return
-  terbuka.value = true
+  bukaDropdown()
   emit('focus', event)
 }
 
 // Memastikan dropdown tetap terbuka saat user sedang mengetik
 function handleInput(event) {
   if (props.disabled) return
-  terbuka.value = true
+  bukaDropdown()
   emit('input', event)
 }
 
 // Menutup dropdown dengan jeda singkat supaya klik pada item sempat terbaca dulu
 function handleBlur(event) {
-  setTimeout(() => {
-    terbuka.value = false
+  clearTimeout(timerBlur)
+  timerBlur = setTimeout(() => {
+    if (activeComboId.value === comboId) {
+      activeComboId.value = null
+    }
   }, 150)
   emit('blur', event)
 }
@@ -157,14 +203,18 @@ function handleBlur(event) {
 // Membuka atau menutup dropdown lewat tombol panah di kanan input
 function toggleDropdown() {
   if (props.disabled) return
-  terbuka.value = !terbuka.value
-  if (terbuka.value) emit('focus')
+  if (terbuka.value) {
+    tutupDropdown()
+  } else {
+    bukaDropdown()
+    emit('focus')
+  }
 }
 
 // Mengirim item yang dipilih ke parent lalu menutup dropdown
 function pilihItem(item) {
   emit('select', item)
-  terbuka.value = false
+  tutupDropdown()
 }
 
 // Menentukan key unik untuk setiap baris daftar (bisa dari teks biasa atau objek)

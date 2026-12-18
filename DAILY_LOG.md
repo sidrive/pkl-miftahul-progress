@@ -3543,3 +3543,19 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [x] Mengubah kolom **Divisi** di modal Tambah/Edit pada `src/views/DataKaryawanView.vue` dari dropdown `DsSelect` (`+ Tambah Divisi Baru...`) menjadi `DsCombobox` biar bisa langsung pilih atau ketik divisi baru tanpa klik opsi tambahan, lengkap dengan `rapikanNilaiDenganDaftar()` supaya gak dobel beda huruf besar/kecil.
 - **Kesulitan:** banyak bug yang saya temukan pada aplikas `siamset`, jadi waktu saya tes dan debugging sebagian bug keliatan sepele, tapi menurut saya itu harursnya ada pengaruhnya. salah satunya sempat nemu tombol **Hapus Aset** gak nampilin popup dan malah loncat ke **Detail Aset** karna footer tombol masih di dalam `<form>` jadi ikut ke-submit. Selain itu log perbaikan aset baru sempat bentrok dengan log lama barang yang sudah dihapus karena sama sama memakai kode yang sama, laporan **Rusak Berat** saat pengembalian langsung tertulis **Tim Maintenance / IT** padahal belum diproses **Admin Aset**, dan kode yang dihapus dan dipakai lagi sempat muncul lagi waktu barang yang dihapus belum punya riwayat.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-18
+
+<!-- ENTRY START -->
+
+### Task: M6.W1.T3
+- **Status:** ---
+- **Capaian:** evaluasi untuk minggu ini di-skip dan digeser ke minggu depan, jadi saya lanjut testing nyari bug dan *polish* aplikasi `simaset`:
+  - [x] Perbaiki bug dropdown yang bisa buka barengan dan saling timpa pada komponen `DsComboBox.vue` dengan memindahkan state bersama (`activeComboId` dan `urutanCombo`) ke blok `<script>` biasa di luar `<script setup>`, lengkap dengan `handleClickOutside` dan pembersihan `timerBlur` biar cuma 1 dropdown yang aktif dalam satu waktu.
+  - [x] Rapikan input tanggal di `ModulPeminjamanAdmin.vue` dan `DetailAsetView.vue` (Modal Peminjaman & Modal Perbaikan) dengan menghapus tombol ikon kalender manual serta kalender mini (`mini-kalender-box`) agar pakai kalender bawaan browser semua.
+  - [x] Kunci (`disabled`) input **Tanggal Pinjam** dan **Tanggal Mulai Perbaikan** supaya fix di tanggal hari ini dan tidak bisa diubah, sementara **Estimasi Kembali** dan **Estimasi Selesai Perbaikan** tetap bisa dipilih.
+  - [x] Perbaiki ikon kalender bawaan yang nggak kelihatan dengan menambahkan `color-scheme: light` pada `.ds-input[type='date']` di `DsInput.vue` serta menyembunyikan ikon kalender untuk input yang `disabled`.
+- **Kesulitan:** ---
+<!-- ENTRY END -->

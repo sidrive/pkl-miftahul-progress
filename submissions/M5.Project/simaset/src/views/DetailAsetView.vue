@@ -418,50 +418,14 @@
             v-model="formPinjam.tglPinjam"
             label="Tanggal Pinjam"
             type="date"
+            disabled
           />
-          <div class="estimasi-kembali-wrap">
-            <DsInput
-              v-model="formPinjam.estimasiKembali"
-              label="Estimasi Kembali"
-              type="date"
-              :min="formPinjam.tglPinjam || undefined"
-            />
-            <button
-              type="button"
-              class="kalender-mini-btn"
-              @click="toggleKalenderEstimasi"
-            >
-              {{ kalenderTerbuka ? 'Tutup Kalender' : 'Pilih via Kalender' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Kalender ringkas di dalam modal agar aman di layar HP tanpa keluar frame -->
-        <div v-if="kalenderTerbuka" class="mini-kalender-box">
-          <div class="mini-kalender-head">
-            <button type="button" class="mini-kalender-nav" @click="geserBulan(-1)">&lsaquo;</button>
-            <span class="mini-kalender-title">{{ labelBulanKalender }}</span>
-            <button type="button" class="mini-kalender-nav" @click="geserBulan(1)">&rsaquo;</button>
-          </div>
-          <div class="mini-kalender-hari">
-            <span v-for="h in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']" :key="h">{{ h }}</span>
-          </div>
-          <div class="mini-kalender-grid">
-            <span
-              v-for="(sel, idx) in daftarHariKalender"
-              :key="idx"
-              :class="[
-                'mini-kalender-tgl',
-                !sel.iso ? 'mini-kalender-tgl--kosong' : '',
-                sel.terlarang ? 'mini-kalender-tgl--disabled' : '',
-                formPinjam.estimasiKembali === sel.iso ? 'mini-kalender-tgl--aktif' : ''
-              ]"
-              :disabled="!sel.iso || sel.terlarang"
-              @click="pilihTanggalKalender(sel)"
-            >
-              {{ sel.hari || '' }}
-            </span>
-          </div>
+          <DsInput
+            v-model="formPinjam.estimasiKembali"
+            label="Estimasi Kembali"
+            type="date"
+            :min="formPinjam.tglPinjam || undefined"
+          />
         </div>
 
         <div class="form-field">
@@ -563,50 +527,14 @@
             v-model="formPerbaikan.tglMulai"
             label="Tanggal Mulai Perbaikan"
             type="date"
+            disabled
           />
-          <div class="estimasi-kembali-wrap">
-            <DsInput
-              v-model="formPerbaikan.estimasiSelesai"
-              label="Estimasi Selesai Perbaikan"
-              type="date"
-              :min="formPerbaikan.tglMulai || undefined"
-            />
-            <button
-              type="button"
-              class="kalender-mini-btn"
-              @click="toggleKalenderPerbaikan"
-            >
-              {{ kalenderPerbaikanTerbuka ? 'Tutup Kalender' : 'Pilih via Kalender' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Kalender ringkas di dalam modal agar tidak menembus batas modal di desktop & HP -->
-        <div v-if="kalenderPerbaikanTerbuka" class="mini-kalender-box">
-          <div class="mini-kalender-head">
-            <button type="button" class="mini-kalender-nav" @click="geserBulanPerbaikan(-1)">&lsaquo;</button>
-            <span class="mini-kalender-title">{{ labelBulanKalenderPerbaikan }}</span>
-            <button type="button" class="mini-kalender-nav" @click="geserBulanPerbaikan(1)">&rsaquo;</button>
-          </div>
-          <div class="mini-kalender-hari">
-            <span v-for="h in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']" :key="h">{{ h }}</span>
-          </div>
-          <div class="mini-kalender-grid">
-            <span
-              v-for="(sel, idx) in daftarHariKalenderPerbaikan"
-              :key="idx"
-              :class="[
-                'mini-kalender-tgl',
-                !sel.iso ? 'mini-kalender-tgl--kosong' : '',
-                sel.terlarang ? 'mini-kalender-tgl--disabled' : '',
-                formPerbaikan.estimasiSelesai === sel.iso ? 'mini-kalender-tgl--aktif' : ''
-              ]"
-              :disabled="!sel.iso || sel.terlarang"
-              @click="pilihTanggalKalenderPerbaikan(sel)"
-            >
-              {{ sel.hari || '' }}
-            </span>
-          </div>
+          <DsInput
+            v-model="formPerbaikan.estimasiSelesai"
+            label="Estimasi Selesai Perbaikan"
+            type="date"
+            :min="formPerbaikan.tglMulai || undefined"
+          />
         </div>
 
         <div class="form-field">
@@ -735,7 +663,7 @@ function kembaliKeHalamanAsal() {
   })
 }
 
-// 3. State notifikasi, modal, dan kalender mini
+// 3. State notifikasi & modal
 const pesanSukses = ref('')
 const errorModal = ref('')
 const errorPerbaikan = ref('')
@@ -743,118 +671,6 @@ const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const modalMulaiPerbaikanTerbuka = ref(false)
 const modalSelesaiPerbaikanTerbuka = ref(false)
-const kalenderTerbuka = ref(false)
-const kalenderPerbaikanTerbuka = ref(false)
-
-const patokanBulan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-const patokanBulanPerbaikan = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-
-const namaBulan = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-]
-
-// Menyusun grid tanggal untuk 1 bulan pada kalender mini di dalam modal
-function bangunHariKalender(patokanDate, batasMin) {
-  const thn = patokanDate.getFullYear()
-  const bln = patokanDate.getMonth()
-  const hariPertama = new Date(thn, bln, 1).getDay()
-  const jumlahHari = new Date(thn, bln + 1, 0).getDate()
-  const hasil = []
-
-  for (let i = 0; i < hariPertama; i++) {
-    hasil.push({ hari: '', iso: '', terlarang: true })
-  }
-
-  for (let d = 1; d <= jumlahHari; d++) {
-    const mm = String(bln + 1).padStart(2, '0')
-    const dd = String(d).padStart(2, '0')
-    const iso = `${thn}-${mm}-${dd}`
-    hasil.push({
-      hari: d,
-      iso,
-      terlarang: Boolean(batasMin && iso < batasMin)
-    })
-  }
-
-  return hasil
-}
-
-const labelBulanKalender = computed(() => {
-  const thn = patokanBulan.value.getFullYear()
-  const bln = patokanBulan.value.getMonth()
-  return `${namaBulan[bln]} ${thn}`
-})
-
-const daftarHariKalender = computed(() =>
-  bangunHariKalender(patokanBulan.value, formPinjam.tglPinjam || '')
-)
-
-// Membuka atau menutup kalender mini estimasi kembali peminjaman
-function toggleKalenderEstimasi() {
-  const sumber = formPinjam.estimasiKembali || formPinjam.tglPinjam
-  if (sumber) {
-    const [y, m] = sumber.split('-').map(Number)
-    if (y && m) {
-      patokanBulan.value = new Date(y, m - 1, 1)
-    }
-  }
-  kalenderTerbuka.value = !kalenderTerbuka.value
-}
-
-// Menggeser bulan yang tampil pada kalender mini peminjaman
-function geserBulan(delta) {
-  patokanBulan.value = new Date(
-    patokanBulan.value.getFullYear(),
-    patokanBulan.value.getMonth() + delta,
-    1
-  )
-}
-
-// Mengisi tanggal estimasi kembali saat salah satu angka tanggal diklik
-function pilihTanggalKalender(sel) {
-  if (!sel?.iso || sel.terlarang) return
-  formPinjam.estimasiKembali = sel.iso
-  kalenderTerbuka.value = false
-}
-
-const labelBulanKalenderPerbaikan = computed(() => {
-  const thn = patokanBulanPerbaikan.value.getFullYear()
-  const bln = patokanBulanPerbaikan.value.getMonth()
-  return `${namaBulan[bln]} ${thn}`
-})
-
-const daftarHariKalenderPerbaikan = computed(() =>
-  bangunHariKalender(patokanBulanPerbaikan.value, formPerbaikan.tglMulai || '')
-)
-
-// Membuka atau menutup kalender mini estimasi selesai perbaikan
-function toggleKalenderPerbaikan() {
-  const sumber = formPerbaikan.estimasiSelesai || formPerbaikan.tglMulai
-  if (sumber) {
-    const [y, m] = sumber.split('-').map(Number)
-    if (y && m) {
-      patokanBulanPerbaikan.value = new Date(y, m - 1, 1)
-    }
-  }
-  kalenderPerbaikanTerbuka.value = !kalenderPerbaikanTerbuka.value
-}
-
-// Menggeser bulan yang tampil pada kalender mini perbaikan
-function geserBulanPerbaikan(delta) {
-  patokanBulanPerbaikan.value = new Date(
-    patokanBulanPerbaikan.value.getFullYear(),
-    patokanBulanPerbaikan.value.getMonth() + delta,
-    1
-  )
-}
-
-// Mengisi tanggal estimasi selesai perbaikan saat salah satu tanggal diklik
-function pilihTanggalKalenderPerbaikan(sel) {
-  if (!sel?.iso || sel.terlarang) return
-  formPerbaikan.estimasiSelesai = sel.iso
-  kalenderPerbaikanTerbuka.value = false
-}
 
 // 4. Helper membaca catatan & deteksi kondisi pengembalian / estimasi terlambat
 function ambilCatatanKembali(item) {
@@ -1103,7 +919,6 @@ function bukaModalPinjam() {
   if (!aset.value || aset.value.status !== 'Tersedia') return
   errorModal.value = ''
   pesanSukses.value = ''
-  kalenderTerbuka.value = false
   Object.assign(formPinjam, {
     namaPeminjam: '',
     kodeKaryawan: '',
@@ -1146,7 +961,6 @@ function simpanPeminjaman() {
     return
   }
 
-  kalenderTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Berhasil mencatat peminjaman ${aset.value.nama} kepada ${karyawanTerpilih.value.nama}.`
 }
@@ -1183,7 +997,6 @@ function bukaModalMulaiPerbaikan() {
   if (!aset.value || aset.value.status === 'Dipinjam') return
   errorPerbaikan.value = ''
   pesanSukses.value = ''
-  kalenderPerbaikanTerbuka.value = false
   const logAktif = maintenanceAktif.value
   Object.assign(formPerbaikan, {
     tglMulai: (logAktif && logAktif.tglPinjam) || ambilTanggalHariIniLokal(),
@@ -1212,7 +1025,7 @@ function simpanMulaiPerbaikan() {
     kodeAset: aset.value.id,
     tglMulai: formPerbaikan.tglMulai,
     estimasiSelesai: formPerbaikan.estimasiSelesai,
-    catatan: formPerbaikan.catatan
+    catatan: formPerbaikan.catatan.trim()
   })
 
   if (!hasil.sukses) {
@@ -1220,7 +1033,6 @@ function simpanMulaiPerbaikan() {
     return
   }
 
-  kalenderPerbaikanTerbuka.value = false
   modalMulaiPerbaikanTerbuka.value = false
   pesanSukses.value = `Data perbaikan ${aset.value.nama} (${aset.value.id}) berhasil disimpan. Aset terkunci selama proses perbaikan.`
 }
@@ -1537,107 +1349,6 @@ function simpanSelesaiPerbaikan() {
 .quota-banner-warn {
   font-size: 0.74rem;
   font-weight: 600;
-}
-
-.estimasi-kembali-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.kalender-mini-btn {
-  align-self: flex-start;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.kalender-mini-btn:hover {
-  background: #e2e8f0;
-}
-
-.mini-kalender-box {
-  border: 1px solid #e2e8f0;
-  background-color: #f8fafc;
-  border-radius: 10px;
-  padding: 10px;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.mini-kalender-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.mini-kalender-nav {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 2px 8px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: #334155;
-}
-
-.mini-kalender-hari {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  text-align: center;
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: #64748b;
-  margin-bottom: 4px;
-}
-
-.mini-kalender-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-}
-
-.mini-kalender-tgl {
-  border: 1px solid transparent;
-  background: #ffffff;
-  color: #0f172a;
-  font-size: 0.74rem;
-  padding: 5px 0;
-  border-radius: 6px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.mini-kalender-tgl:hover:not(:disabled) {
-  border-color: #2563eb;
-  color: #2563eb;
-}
-
-.mini-kalender-tgl--aktif {
-  background: #2563eb !important;
-  color: #ffffff !important;
-  font-weight: 700;
-}
-
-.mini-kalender-tgl--disabled {
-  color: #cbd5e1;
-  background: #f1f5f9;
-  cursor: not-allowed;
-}
-
-.mini-kalender-tgl--kosong {
-  background: transparent;
-  pointer-events: none;
 }
 
 .spec-list {

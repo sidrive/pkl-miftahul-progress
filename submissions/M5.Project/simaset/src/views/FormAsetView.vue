@@ -116,7 +116,7 @@
               v-model="form.tanggalBeli"
               label="Tanggal Pembelian"
               type="date"
-              :max="hariIni"
+              disabled
             />
             <DsSelect
               v-model="form.kondisi"
@@ -241,7 +241,10 @@
 import { ref, reactive, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAsetStore } from "../stores/asetStore";
-import { usePeminjamanStore } from "../stores/peminjamanStore";
+import {
+  usePeminjamanStore,
+  ambilTanggalHariIniLokal,
+} from "../stores/peminjamanStore";
 import DsCard from "../components/Ds/DsCard.vue";
 import DsInput from "../components/Ds/DsInput.vue";
 import DsSelect from "../components/Ds/DsSelect.vue";
@@ -262,7 +265,7 @@ const statusAwal = ref("Tersedia");
 const namaAwal = ref("");
 const pesanError = ref("");
 const modalHapusTerbuka = ref(false);
-const hariIni = new Date().toISOString().slice(0, 10);
+const hariIni = ambilTanggalHariIniLokal();
 
 // Cek apakah aset lagi dalam siklus peminjaman aktif
 const sedangDipinjam = computed(
