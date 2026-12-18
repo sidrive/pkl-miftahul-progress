@@ -90,7 +90,7 @@
                 label="Nomor Seri (Serial Number)"
                 placeholder="Contoh: SN-MBP-202607"
               />
-              <p v-if="!isEdit && nomorSeriTidakValid" class="kode-error-hint">
+              <p v-if="nomorSeriTidakValid" class="kode-error-hint">
                 Nomor seri wajib diisi minimal 5 karakter (saat ini
                 {{ panjangNomorSeriBersih }}/5).
               </p>
@@ -294,7 +294,6 @@ const panjangNomorSeriBersih = computed(
 );
 
 const nomorSeriTidakValid = computed(() => {
-  if (isEdit.value) return false;
   return panjangNomorSeriBersih.value < 5;
 });
 
@@ -486,39 +485,17 @@ function sinkronLogMaintenance(asetData, statusSebelumnya) {
       ? `Barang rusak dan lagi diperbaiki (${asetData.keterangan})`
       : "Barang rusak dan lagi diperbaiki";
 
-    peminjamanStore.daftarPeminjaman.unshift({
-      id: `MNT-${Date.now()}`,
+    peminjamanStore.mulaiPerbaikanAset({
       kodeAset: asetData.id,
-      namaAset: asetData.nama,
-      kodePeminjam: "MAINTENANCE",
-      namaPeminjam: "Tim Maintenance / IT",
-      divisi: "Perbaikan Inventaris",
-      tglPinjam: hariIni,
-      estimasiKembali: "",
-      tglKembali: "",
-      keperluan: detailKerusakan,
-      catatanPengembalian: "",
-      isMaintenance: true,
-      status: "Maintenance",
+      tglMulai: hariIni,
+      catatan: detailKerusakan,
     });
-    localStorage.setItem(
-      "simaset_peminjaman",
-      JSON.stringify(peminjamanStore.daftarPeminjaman),
-    );
   } else if (keluarMaintenance) {
-    const logAktif = peminjamanStore.daftarPeminjaman.find(
-      (p) => p.kodeAset === asetData.id && p.status === "Maintenance",
+    peminjamanStore.selesaiPerbaikanAset(
+      asetData.id,
+      "Perbaikan selesai, barang siap digunakan kembali",
+      asetData.kondisi,
     );
-    if (logAktif) {
-      logAktif.status = "Dikembalikan";
-      logAktif.tglKembali = hariIni;
-      logAktif.catatanPengembalian =
-        "Perbaikan selesai, barang siap digunakan kembali";
-      localStorage.setItem(
-        "simaset_peminjaman",
-        JSON.stringify(peminjamanStore.daftarPeminjaman),
-      );
-    }
   }
 }
 
@@ -536,12 +513,12 @@ function simpanForm() {
   }
 
   const nomorSeriTrim = String(form.nomorSeri || "").trim();
-  if (!isEdit.value && !nomorSeriTrim) {
+  if (!nomorSeriTrim) {
     pesanError.value =
       "Nomor seri (Serial Number) wajib diisi dan tidak boleh kosong.";
     return;
   }
-  if (!isEdit.value && nomorSeriTrim.length < 5) {
+  if (nomorSeriTrim.length < 5) {
     pesanError.value = "Nomor seri (Serial Number) minimal harus 5 karakter.";
     return;
   }

@@ -820,7 +820,9 @@ function simpanPeminjaman() {
     return
   }
 
-  const asetDipilih = cariAsetDariInput(formPinjam.inputAset)
+  const asetDipilih = formPinjam.kodeAset
+    ? asetStore.ambilAsetById(formPinjam.kodeAset)
+    : cariAsetDariInput(formPinjam.inputAset)
   if (!asetDipilih) {
     errorModal.value = `Aset "${formPinjam.inputAset}" tidak ditemukan. Pilih aset dari daftar saran.`
     return

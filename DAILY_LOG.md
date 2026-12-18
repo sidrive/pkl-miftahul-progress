@@ -3557,5 +3557,12 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [x] Rapikan input tanggal di `ModulPeminjamanAdmin.vue` dan `DetailAsetView.vue` (Modal Peminjaman & Modal Perbaikan) dengan menghapus tombol ikon kalender manual serta kalender mini (`mini-kalender-box`) agar pakai kalender bawaan browser semua.
   - [x] Kunci (`disabled`) input **Tanggal Pinjam** dan **Tanggal Mulai Perbaikan** supaya fix di tanggal hari ini dan tidak bisa diubah, sementara **Estimasi Kembali** dan **Estimasi Selesai Perbaikan** tetap bisa dipilih.
   - [x] Perbaiki ikon kalender bawaan yang nggak kelihatan dengan menambahkan `color-scheme: light` pada `.ds-input[type='date']` di `DsInput.vue` serta menyembunyikan ikon kalender untuk input yang `disabled`.
+  - [x] Perbaiki pencocokan aset di `simpanPeminjaman()` pada `ModulPeminjamanAdmin.vue` biar memprioritaskan `formPinjam.kodeAset` dari dropdown sebelum fallback ke pencarian teks nama, supaya nggak salah pilih unit kalau ada aset bernama sama.
+  - [x] Perbaiki `sinkronkanKaryawan()` dan `sinkronkanAset()` di `peminjamanStore.js` agar mencocokkan data murni berdasarkan kode (fallback ke nama cuma kalau kode kosong/`-`/`MANUAL`), biar data yang bernama sama nggak saling menimpa.
+  - [x] Perbaiki `mulaiPerbaikanAset()` di `peminjamanStore.js` supaya tanggal **Estimasi Selesai** maintenance (`estimasiKembali`) bisa dikosongkan lagi kalau sebelumnya pernah diisi.
+  - [x] Samakan syarat hitungan dan filter **Rusak Ringan** di `DaftarAsetView.vue` (`status !== 'Perbaikan' && kondisi === 'Rusak Ringan'`) agar angkanya sinkron dengan Dashboard dan chip.
+  - [x] Perbaiki `sinkronLogMaintenance()` di `FormAsetView.vue` biar langsung memanggil action resmi `peminjamanStore` (`mulaiPerbaikanAset` & `selesaiPerbaikanAset`), nggak ubah `localStorage` manual lagi.
+  - [x] Aktifkan validasi **Nomor Seri** (wajib isi & minimal 5 karakter) di mode Edit pada `FormAsetView.vue`, yang sebelumnya cuma jalan saat tambah aset baru.
+  - [x] Kunci nilai `divisi` saat simpan peminjaman di `RiwayatPeminjamanView.vue` ke `karyawanTerpilih.value.divisi` supaya nggak tertimpa ketikan bebas.
 - **Kesulitan:** ---
 <!-- ENTRY END -->

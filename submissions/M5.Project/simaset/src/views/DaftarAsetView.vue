@@ -231,7 +231,9 @@ const opsiFilterStatus = computed(() => {
   const totalTersedia = daftar.filter((item) => item.status === 'Tersedia').length
   const totalDipinjam = daftar.filter((item) => item.status === 'Dipinjam').length
   const totalMaintenance = daftar.filter((item) => item.status === 'Perbaikan').length
-  const totalRusakRingan = daftar.filter((item) => item.kondisi === 'Rusak Ringan').length
+  const totalRusakRingan = daftar.filter(
+    (item) => item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan'
+  ).length
   const totalTindakLanjut = daftar.filter(
     (item) => item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
   ).length
@@ -268,7 +270,7 @@ function jalankanFilter(pertahankanHalaman = false) {
         : filterStatus.value === 'PerluTindakLanjut'
           ? item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
           : filterStatus.value === 'Rusak Ringan'
-            ? item.kondisi === 'Rusak Ringan'
+            ? item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan'
             : item.status === filterStatus.value
 
     return cocokCari && cocokFilter

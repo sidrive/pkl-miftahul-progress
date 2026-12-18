@@ -191,15 +191,20 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
 
     let adaPerubahan = false
     daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
+      if (item.isMaintenance || item.kodePeminjam === 'MAINTENANCE') return item
+
       const kodeItem = normalisasiTeks(item.kodePeminjam)
       const namaItem = normalisasiTeks(item.namaPeminjam)
+      const punyaKodeValid = Boolean(kodeItem && kodeItem !== '-' && kodeItem !== 'manual')
 
-      const cocokKode = kodeTarget && kodeItem === kodeTarget
-      const cocokNama =
-        (namaLamaTarget && namaItem === namaLamaTarget) ||
-        (namaBaruTarget && namaItem === namaBaruTarget)
+      const cocok = punyaKodeValid && kodeTarget
+        ? kodeItem === kodeTarget
+        : Boolean(
+            (namaLamaTarget && namaItem === namaLamaTarget) ||
+            (namaBaruTarget && namaItem === namaBaruTarget)
+          )
 
-      if (cocokKode || cocokNama) {
+      if (cocok) {
         adaPerubahan = true
         return {
           ...item,
@@ -221,20 +226,15 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     if (!dataAset) return
 
     const kodeTarget = normalisasiTeks(dataAset.id || dataAset.kodeAset)
-    const namaLamaTarget = normalisasiTeks(dataAset.namaLama)
     const namaBaru = String(dataAset.nama || dataAset.namaAset || '').trim()
 
-    if (!namaBaru) return
+    if (!kodeTarget || !namaBaru) return
 
     let adaPerubahan = false
     daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
       const kodeItem = normalisasiTeks(item.kodeAset)
-      const namaItem = normalisasiTeks(item.namaAset)
 
-      const cocokKode = kodeTarget && kodeItem === kodeTarget
-      const cocokNamaLama = namaLamaTarget && namaItem === namaLamaTarget
-
-      if (cocokKode || cocokNamaLama) {
+      if (kodeItem === kodeTarget) {
         adaPerubahan = true
         return {
           ...item,
@@ -405,7 +405,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: tglMulai,
-        estimasiKembali: estimasiSelesai || logLama.estimasiKembali || '-',
+        estimasiKembali:
+          'estimasiSelesai' in payload
+            ? estimasiSelesai || '-'
+            : logLama.estimasiKembali || '-',
         keperluan: catatanPerbaikan || logLama.keperluan,
         kondisiAwal: logLama.kondisiAwal || kondisiMasuk,
         isMaintenance: true,

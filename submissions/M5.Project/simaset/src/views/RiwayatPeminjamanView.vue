@@ -1027,7 +1027,7 @@ function simpanPeminjaman() {
     kodeAset: asetDipilih.id,
     kodePeminjam: karyawanTerpilih.value.kode,
     namaPeminjam: karyawanTerpilih.value.nama,
-    divisi: formPinjam.divisi.trim() || karyawanTerpilih.value.divisi,
+    divisi: karyawanTerpilih.value.divisi,
     tglPinjam: formPinjam.tglPinjam,
     estimasiKembali: formPinjam.estimasiKembali,
     keperluan: formPinjam.keperluan.trim()
