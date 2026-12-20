@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-18T09:05:01.585Z",
-  "totalTasks": 297,
-  "doneTasks": 282,
+  "generatedAt": "2026-12-20T22:40:37.671Z",
+  "totalTasks": 299,
+  "doneTasks": 283,
   "overallPercent": 95,
   "perMonth": [
     {
@@ -42,9 +42,9 @@
     {
       "number": 6,
       "title": "Lanjut Internal + Mulai Project Pribadi (13 Des 2026 – 12 Jan 2027)",
-      "total": 9,
-      "done": 3,
-      "percent": 33
+      "total": 11,
+      "done": 4,
+      "percent": 36
     },
     {
       "number": 7,
