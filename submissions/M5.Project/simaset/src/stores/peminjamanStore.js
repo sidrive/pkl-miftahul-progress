@@ -14,6 +14,14 @@ export function ambilTanggalHariIniLokal() {
   return `${tahun}-${bulan}-${tanggal}`
 }
 
+// Helper format jam lokal HH:mm (WIB)
+export function ambilJamSekarangLokal() {
+  const sekarang = new Date()
+  const jam = String(sekarang.getHours()).padStart(2, '0')
+  const menit = String(sekarang.getMinutes()).padStart(2, '0')
+  return `${jam}:${menit}`
+}
+
 function normalisasiTeks(nilai) {
   return String(nilai || '')
     .trim()
@@ -31,8 +39,10 @@ const dataAwalPeminjaman = [
     namaPeminjam: 'Alex Santoso',
     divisi: 'Divisi Operasional',
     tglPinjam: '2026-11-13',
+    jamPinjam: '09:15',
     estimasiKembali: '2026-12-10',
     tglKembali: null,
+    jamKembali: '',
     keperluan: 'Operasional survei lapangan dan presentasi klien',
     catatanKembali: '',
     kondisiKembali: '',
@@ -46,8 +56,10 @@ const dataAwalPeminjaman = [
     namaPeminjam: 'Mariana Budy',
     divisi: 'Divisi Keuangan',
     tglPinjam: '2026-11-04',
+    jamPinjam: '10:05',
     estimasiKembali: '2026-11-11',
     tglKembali: '2026-11-11',
+    jamKembali: '16:30',
     keperluan: 'Rekap laporan keuangan bulanan',
     catatanKembali: 'Dikembalikan lengkap dengan charger original',
     kondisiKembali: 'Baik',
@@ -61,8 +73,10 @@ const dataAwalPeminjaman = [
     namaPeminjam: 'Rina Kusuma',
     divisi: 'Divisi Sales',
     tglPinjam: '2026-10-18',
+    jamPinjam: '08:45',
     estimasiKembali: '2026-10-25',
     tglKembali: '2026-10-25',
+    jamKembali: '15:20',
     keperluan: 'Presentasi produk tim marketing',
     catatanKembali: 'Kondisi normal, kabel HDMI lengkap',
     kondisiKembali: 'Baik',
@@ -250,7 +264,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     }
   }
 
-  // 5. Action Pinjam Aset (wajib peminjam terdaftar + penjagaan status aset & limit 2 aset)
+  // 5. Action Pinjam Aset (wajib peminjam terdaftar + penjagaan status aset & limit 2 aset + jam WIB)
   function catatPeminjaman(payload) {
     asetStore.muatAset()
     const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
@@ -289,8 +303,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       namaPeminjam: payload.namaPeminjam.trim(),
       divisi: payload.divisi.trim(),
       tglPinjam: payload.tglPinjam || ambilTanggalHariIniLokal(),
+      jamPinjam: payload.jamPinjam || ambilJamSekarangLokal(),
       estimasiKembali: payload.estimasiKembali || '-',
       tglKembali: null,
+      jamKembali: '',
       keperluan: (payload.keperluan || '').trim(),
       catatanKembali: '',
       kondisiKembali: '',
@@ -308,7 +324,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true, data: transaksiBaru }
   }
 
-  // 6. Action Kembalikan Aset (otomatis buat log atas nama Admin Peminjaman jika kondisi 'Rusak Berat')
+  // 6. Action Kembalikan Aset (catat tanggal & jam WIB + otomatis buat log Maintenance jika 'Rusak Berat')
   function kembalikanAset(idTransaksi, catatanKembali = '', kondisiTerbaru = '') {
     const index = daftarPeminjaman.value.findIndex((p) => p.id === idTransaksi)
     if (index === -1) {
@@ -326,10 +342,12 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     const statusSetelahKembali = kondisiFinal === 'Rusak Berat' ? 'Perbaikan' : 'Tersedia'
     const catatanBersih = catatanKembali.trim()
     const hariIni = ambilTanggalHariIniLokal()
+    const jamSekarang = ambilJamSekarangLokal()
 
     daftarPeminjaman.value[index] = {
       ...transaksi,
       tglKembali: hariIni,
+      jamKembali: jamSekarang,
       catatanKembali: catatanBersih || 'Dikembalikan dalam kondisi baik',
       catatanPengembalian: catatanBersih || 'Dikembalikan dalam kondisi baik',
       kondisiKembali: kondisiFinal,
@@ -346,8 +364,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Peminjaman',
         divisi: 'Menunggu Perbaikan Admin Aset',
         tglPinjam: hariIni,
+        jamPinjam: jamSekarang,
         estimasiKembali: '',
         tglKembali: '',
+        jamKembali: '',
         keperluan: catatanBersih
           ? `Dilaporkan rusak berat (${catatanBersih})`
           : 'Dilaporkan rusak berat (menunggu diperbaiki Admin Aset)',
@@ -384,6 +404,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     }
 
     const tglMulai = payload.tglMulai || ambilTanggalHariIniLokal()
+    const jamMulai = payload.jamMulai || ambilJamSekarangLokal()
     const estimasiSelesai = String(payload.estimasiSelesai || '').trim()
     const catatanPerbaikan = String(payload.catatan || '').trim()
     const targetKode = normalisasiTeks(asetTarget.id)
@@ -405,6 +426,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: tglMulai,
+        jamPinjam: jamMulai,
         estimasiKembali:
           'estimasiSelesai' in payload
             ? estimasiSelesai || '-'
@@ -423,8 +445,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: tglMulai,
+        jamPinjam: jamMulai,
         estimasiKembali: estimasiSelesai || '-',
         tglKembali: '',
+        jamKembali: '',
         keperluan: catatanPerbaikan || 'Sedang dilakukan pengecekan dan perbaikan aset',
         catatanKembali: '',
         catatanPengembalian: '',
@@ -457,6 +481,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     }
 
     const hariIni = ambilTanggalHariIniLokal()
+    const jamSekarang = ambilJamSekarangLokal()
     const catatanBersih =
       String(catatanSelesai || '').trim() ||
       `Perbaikan selesai, kondisi aset diperbarui menjadi ${kondisiTerbaru}`
@@ -478,6 +503,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglKembali: hariIni,
+        jamKembali: jamSekarang,
         catatanKembali: catatanBersih,
         catatanPengembalian: catatanBersih,
         kondisiAwal: logLama.kondisiAwal || asetTarget.kondisi || 'Rusak Berat',
@@ -494,8 +520,10 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
         namaPeminjam: 'Admin Aset',
         divisi: 'Perbaikan Inventaris',
         tglPinjam: hariIni,
+        jamPinjam: jamSekarang,
         estimasiKembali: '-',
         tglKembali: hariIni,
+        jamKembali: jamSekarang,
         keperluan: 'Perbaikan & pemeliharaan kondisi aset',
         catatanKembali: catatanBersih,
         catatanPengembalian: catatanBersih,

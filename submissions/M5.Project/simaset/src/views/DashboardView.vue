@@ -20,12 +20,12 @@
       </DsButton>
     </div>
 
-    <!-- Banner Notifikasi Kondisi Barang Rusak & Maintenance (Khusus Superadmin & Admin Aset) -->
+    <!-- Banner Notifikasi Kondisi Barang Rusak yang Belum Ditangani (Khusus Superadmin & Admin Aset) -->
     <div
-      v-if="tampilNotifKondisiAset && asetStore.totalNotifKondisi > 0"
+      v-if="tampilNotifKondisiAset && asetPerluTindakLanjut.length > 0"
       :class="[
         'kondisi-banner',
-        asetStore.asetMaintenance.length > 0
+        asetMaintenanceBelumDitangani.length > 0
           ? 'kondisi-banner--danger'
           : 'kondisi-banner--warning'
       ]"
@@ -34,7 +34,7 @@
         <div class="kondisi-banner-icon">!</div>
         <div>
           <div class="kondisi-banner-title">
-            Perhatian: {{ asetStore.totalNotifKondisi }} Aset Memerlukan Tindak Lanjut Kondisi
+            Perhatian: {{ asetPerluTindakLanjut.length }} Aset Memerlukan Tindak Lanjut Kondisi
           </div>
           <div class="kondisi-banner-desc">
             <span>{{ ringkasanKondisiTeks }}</span>
@@ -129,8 +129,13 @@
                   {{ formatTanggal(item.tglPinjam) }}
                 </td>
                 <td class="text-nowrap">
-                  <span :class="['status-pill', warnaStatus(item.status)]">
-                    • {{ item.status }}
+                  <span
+                    :class="[
+                      'status-pill',
+                      isSedangDiperbaikiLog(item) ? 'status-pill--blue' : warnaStatus(item.status)
+                    ]"
+                  >
+                    • {{ isSedangDiperbaikiLog(item) ? 'Sedang Diperbaiki' : item.status }}
                   </span>
                 </td>
               </tr>
@@ -188,8 +193,8 @@
           {{ asetStore.jumlahPerbaikan }} aset sedang dalam perbaikan
         </div>
 
-        <div v-if="asetStore.asetRusakRingan.length > 0" class="rusak-ringan-alert">
-          {{ asetStore.asetRusakRingan.length }} aset berstatus kondisi Rusak Ringan
+        <div v-if="asetRusakRinganBelumDitangani.length > 0" class="rusak-ringan-alert">
+          {{ asetRusakRinganBelumDitangani.length }} aset berstatus kondisi Rusak Ringan
         </div>
       </DsCard>
     </div>
@@ -226,40 +231,58 @@ onMounted(() => {
   peminjamanStore.muatPeminjaman()
 })
 
-// 3. Ringkasan teks banner notifikasi kondisi aset rusak / maintenance
+// Helper membedakan aset yang sudah diklik "Perbaiki" oleh Admin Aset
+function isSedangDiperbaikiLog(item) {
+  return item?.status === 'Maintenance' && item?.namaPeminjam !== 'Admin Peminjaman'
+}
+
+function isAsetSudahDitangani(asetItem) {
+  if (asetItem?.status !== 'Perbaikan') return false
+  const log = peminjamanStore.daftarPeminjaman.find(
+    (p) =>
+      String(p.kodeAset || '').toLowerCase() === String(asetItem.id || '').toLowerCase() &&
+      p.status === 'Maintenance' &&
+      !p.tglKembali
+  )
+  return log?.namaPeminjam !== 'Admin Peminjaman'
+}
+
+const asetMaintenanceBelumDitangani = computed(() =>
+  asetStore.asetMaintenance.filter((item) => !isAsetSudahDitangani(item))
+)
+
+const asetRusakRinganBelumDitangani = computed(() =>
+  asetStore.asetRusakRingan.filter((item) => item.status !== 'Perbaikan')
+)
+
+const asetPerluTindakLanjut = computed(() =>
+  asetStore.asetBermasalah.filter((item) => !isAsetSudahDitangani(item))
+)
+
+// 3. Ringkasan teks banner notifikasi kondisi aset rusak yang belum ditangani
 const ringkasanKondisiTeks = computed(() => {
   const bagian = []
-  if (asetStore.asetMaintenance.length > 0) {
-    bagian.push(`${asetStore.asetMaintenance.length} aset dalam perbaikan / rusak berat`)
+  if (asetMaintenanceBelumDitangani.value.length > 0) {
+    bagian.push(`${asetMaintenanceBelumDitangani.value.length} aset menunggu perbaikan`)
   }
-  if (asetStore.asetRusakRingan.length > 0) {
-    bagian.push(`${asetStore.asetRusakRingan.length} aset kondisi rusak ringan`)
+  if (asetRusakRinganBelumDitangani.value.length > 0) {
+    bagian.push(`${asetRusakRinganBelumDitangani.value.length} aset kondisi rusak ringan`)
   }
   return bagian.join(', ')
 })
 
 const daftarNamaBermasalah = computed(() => {
-  const daftar = asetStore.asetBermasalah
+  const daftar = asetPerluTindakLanjut.value
   if (daftar.length === 0) return ''
   const tampil = daftar.slice(0, 3).map((item) => `${item.nama} (${item.id})`)
   const sisa = daftar.length - tampil.length
   return sisa > 0 ? `${tampil.join(', ')}, +${sisa} lainnya` : tampil.join(', ')
 })
 
-// Arahkan tombol Cek Aset ke filter gabungan PerluTindakLanjut (Maintenance + Rusak Ringan)
 function lihatAsetBermasalah() {
-  const adaMaintenance = asetStore.asetMaintenance.length > 0
-  const adaRusakRingan = asetStore.asetRusakRingan.length > 0
-  const statusFilter =
-    adaMaintenance && adaRusakRingan
-      ? 'PerluTindakLanjut'
-      : adaMaintenance
-        ? 'Perbaikan'
-        : 'Rusak Ringan'
-
   router.push({
     path: '/aset',
-    query: { status: statusFilter }
+    query: { status: 'PerluTindakLanjut' }
   })
 }
 
@@ -298,6 +321,11 @@ function persenStatus(jumlah) {
   margin: 4px 0 0 0;
   font-size: 0.85rem;
   color: #64748b;
+}
+
+.status-pill--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
 }
 
 /* Banner Notifikasi Kondisi Aset Rusak & Maintenance */

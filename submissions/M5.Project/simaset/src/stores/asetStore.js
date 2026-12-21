@@ -3,6 +3,23 @@ import { defineStore } from 'pinia'
 
 const KEY_COUNTER_ASET = 'simaset_last_aset_id'
 
+// Helper format tanggal lokal YYYY-MM-DD (mengikuti jam lokal WIB)
+function ambilTanggalHariIniLokal() {
+  const sekarang = new Date()
+  const tahun = sekarang.getFullYear()
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, '0')
+  const tanggal = String(sekarang.getDate()).padStart(2, '0')
+  return `${tahun}-${bulan}-${tanggal}`
+}
+
+// Helper format jam lokal HH:mm (WIB)
+function ambilJamSekarangLokal() {
+  const sekarang = new Date()
+  const jam = String(sekarang.getHours()).padStart(2, '0')
+  const menit = String(sekarang.getMinutes()).padStart(2, '0')
+  return `${jam}:${menit}`
+}
+
 function ambilAngkaKodeAset(kode) {
   const angka = parseInt(String(kode || '').replace(/^AST-/i, ''), 10)
   return !isNaN(angka) && angka > 0 ? angka : 0
@@ -198,12 +215,14 @@ export const useAsetStore = defineStore('aset', () => {
     return `AST-${String(tertinggi + 1).padStart(3, '0')}`
   }
 
-  // 6. Actions CRUD Aset
+  // 6. Actions CRUD Aset (otomatis mencatat tanggal & jam WIB saat tambah/ubah aset)
   function tambahAset(dataBaru) {
     const idBersih = dataBaru.id.trim().toUpperCase()
     daftarAset.value.unshift({
       ...dataBaru,
-      id: idBersih
+      id: idBersih,
+      tglDibuat: dataBaru.tglDibuat || ambilTanggalHariIniLokal(),
+      jamDibuat: dataBaru.jamDibuat || ambilJamSekarangLokal()
     })
     simpanKeStorage()
     perbaruiCounterAset(ambilAngkaKodeAset(idBersih))
@@ -213,9 +232,15 @@ export const useAsetStore = defineStore('aset', () => {
     const index = daftarAset.value.findIndex((a) => a.id === idLama)
     if (index !== -1) {
       const idBersih = dataUpdate.id.trim().toUpperCase()
+      const dataLama = daftarAset.value[index]
       daftarAset.value[index] = {
+        ...dataLama,
         ...dataUpdate,
-        id: idBersih
+        id: idBersih,
+        tglDibuat: dataLama.tglDibuat || dataUpdate.tglDibuat || '',
+        jamDibuat: dataLama.jamDibuat || dataUpdate.jamDibuat || '',
+        tglDiubah: ambilTanggalHariIniLokal(),
+        jamDiubah: ambilJamSekarangLokal()
       }
       simpanKeStorage()
       perbaruiCounterAset(ambilAngkaKodeAset(idBersih))

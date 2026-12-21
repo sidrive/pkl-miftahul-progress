@@ -132,7 +132,7 @@
                 <td class="col-aset-info">
                   <div class="font-semibold" style="color:#0f172a;">{{ item.namaAset }}</div>
                   <div style="font-size:0.73rem; color:#94a3b8;">
-                    {{ item.kodeAset }} &bull; {{ formatTanggal(item.tglPinjam) }}
+                    {{ item.kodeAset }} &bull; {{ formatTanggalWaktu(item.tglPinjam, item.jamPinjam) }}
                   </div>
                 </td>
                 <td class="col-peminjam-info">
@@ -246,8 +246,8 @@
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
 
-        <!-- Pilih Aset menggunakan DsCombobox -->
-        <DsCombobox
+        <!-- Pilih Aset menggunakan DsComboBox -->
+        <DsComboBox
           v-model="formPinjam.inputAset"
           label="Pilih Aset"
           placeholder="Ketik nama / kode aset yang tersedia . . ."
@@ -267,11 +267,11 @@
           <template #empty>
             Tidak ada aset tersedia yang cocok dengan "{{ formPinjam.inputAset.trim() }}".
           </template>
-        </DsCombobox>
+        </DsComboBox>
 
         <div class="form-row-2">
-          <!-- Nama Peminjam menggunakan DsCombobox (Strict Autocomplete + Badge Kuota) -->
-          <DsCombobox
+          <!-- Nama Peminjam menggunakan DsComboBox (Strict Autocomplete + Badge Kuota) -->
+          <DsComboBox
             v-model="formPinjam.namaPeminjam"
             label="Nama Peminjam"
             placeholder="Ketik nama / kode karyawan . . ."
@@ -318,10 +318,10 @@
                 Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
               </span>
             </template>
-          </DsCombobox>
+          </DsComboBox>
 
-          <!-- Divisi / Departemen menggunakan DsCombobox (Filter Dua Arah dengan Nama Peminjam) -->
-          <DsCombobox
+          <!-- Divisi / Departemen menggunakan DsComboBox (Filter Dua Arah dengan Nama Peminjam) -->
+          <DsComboBox
             v-model="formPinjam.divisi"
             label="Divisi / Departemen"
             placeholder="Pilih / ketik divisi . . ."
@@ -334,7 +334,7 @@
             <template #empty>
               Divisi <strong>"{{ formPinjam.divisi.trim() }}"</strong> tidak ditemukan.
             </template>
-          </DsCombobox>
+          </DsComboBox>
         </div>
 
         <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
@@ -438,7 +438,14 @@
         <div class="ringkasan-pinjam-box">
           <div><strong>Aset:</strong> {{ transaksiDipilih.namaAset }} ({{ transaksiDipilih.kodeAset }})</div>
           <div><strong>Peminjam:</strong> {{ transaksiDipilih.namaPeminjam }} ({{ transaksiDipilih.divisi }})</div>
-          <div><strong>Tanggal Pinjam:</strong> {{ formatTanggal(transaksiDipilih.tglPinjam) }}</div>
+          <div><strong>Waktu Pinjam:</strong> {{ formatTanggalWaktu(transaksiDipilih.tglPinjam, transaksiDipilih.jamPinjam) }}</div>
+          <div v-if="transaksiDipilih.estimasiKembali && transaksiDipilih.estimasiKembali !== '-'">
+            <strong>Estimasi Kembali:</strong>
+            <span :style="isTerlambat(transaksiDipilih) ? 'color:#b91c1c; font-weight:700;' : ''">
+              {{ formatTanggal(transaksiDipilih.estimasiKembali) }}
+              {{ isTerlambat(transaksiDipilih) ? '(Melewati Estimasi)' : '' }}
+            </span>
+          </div>
           <div v-if="transaksiDipilih.keperluan">
             <strong>Keperluan Pinjam:</strong> {{ transaksiDipilih.keperluan }}
           </div>
@@ -485,7 +492,7 @@ import DsCard from '../components/Ds/DsCard.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
-import DsCombobox from '../components/Ds/DsCombobox.vue'
+import DsComboBox from '../components/Ds/DsComboBox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 
 // 1. Inisialisasi router, store, & composables
@@ -493,7 +500,7 @@ const router = useRouter()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
-const { formatTanggal } = useFormat()
+const { formatTanggal, formatTanggalWaktu } = useFormat()
 
 onMounted(() => {
   asetStore.muatAset()
@@ -509,7 +516,7 @@ const daftarSedangDipinjam = computed(() =>
 // Mengecek apakah satu transaksi peminjaman sudah melewati batas estimasi kembali
 function isTerlambat(item) {
   if (!item?.estimasiKembali || item.estimasiKembali === '-') return false
-  return item.estimasiKembali < ambilTanggalHariIniLokal()
+  return String(item.estimasiKembali).slice(0, 10) < ambilTanggalHariIniLokal()
 }
 
 const daftarTerlambat = computed(() =>
@@ -574,31 +581,12 @@ function bukaProfilKaryawan(item) {
   })
 }
 
-// 4. State, Ref Kalender, & logika Modal Catat Peminjaman + Modal Pengembalian
+// 4. State & logika Modal Catat Peminjaman + Modal Pengembalian
 const pesanSukses = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
-
-const boxTglPinjamRef = ref(null)
-const boxEstimasiKembaliRef = ref(null)
-
-// Memicu kalender bawaan browser saat tombol ikon kalender diklik
-function bukaKalender(wrapperEl) {
-  const inputEl = wrapperEl?.querySelector('input[type="date"]')
-  if (!inputEl) return
-  inputEl.focus()
-  if (typeof inputEl.showPicker === 'function') {
-    try {
-      inputEl.showPicker()
-    } catch {
-      inputEl.click()
-    }
-  } else {
-    inputEl.click()
-  }
-}
 
 const opsiKondisi = [
   { value: 'Sangat Baik', label: 'Sangat Baik' },
@@ -638,7 +626,7 @@ const asetTersediaModalTersaring = computed(() => {
   )
 })
 
-// Mengisi kolom aset dengan unit yang dipilih dari DsCombobox
+// Mengisi kolom aset dengan unit yang dipilih dari DsComboBox
 function pilihAset(asetItem) {
   formPinjam.inputAset = `${asetItem.id} - ${asetItem.nama}`
   formPinjam.kodeAset = asetItem.id
@@ -727,7 +715,7 @@ const karyawanSaranTersaring = computed(() => {
   return hasil
 })
 
-// Mengisi nama, kode, dan divisi karyawan secara otomatis saat dipilih dari DsCombobox
+// Mengisi nama, kode, dan divisi karyawan secara otomatis saat dipilih dari DsComboBox
 function pilihKaryawan(karyawanItem) {
   formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
   formPinjam.kodeKaryawan = karyawanItem.kode
@@ -746,7 +734,7 @@ function onInputDivisi() {
   }
 }
 
-// Mengisi kolom divisi dari pilihan DsCombobox dan mereset peminjam jika beda divisi
+// Mengisi kolom divisi dari pilihan DsComboBox dan mereset peminjam jika beda divisi
 function pilihDivisi(divisiDipilih) {
   formPinjam.divisi = divisiDipilih
   if (karyawanTerpilih.value) {
@@ -1186,7 +1174,7 @@ function simpanPengembalian() {
   gap: 4px;
 }
 
-/* Isi Slot Item DsCombobox */
+/* Isi Slot Item DsComboBox */
 .combo-item-main {
   display: flex;
   flex-direction: column;
@@ -1293,48 +1281,6 @@ function simpanPengembalian() {
 .quota-banner-warn {
   font-size: 0.74rem;
   font-weight: 600;
-}
-
-/* Date Field dengan Tombol Kalender Eksplisit */
-.date-field-wrap {
-  position: relative !important;
-  width: 100%;
-  min-width: 0;
-}
-
-.date-field-wrap :deep(input[type='date']) {
-  padding-right: 36px !important;
-}
-
-.date-field-wrap :deep(input[type='date']::-webkit-calendar-picker-indicator) {
-  opacity: 0;
-  position: absolute;
-  right: 0;
-  width: 34px;
-  height: 100%;
-  cursor: pointer;
-}
-
-.date-picker-btn {
-  position: absolute !important;
-  right: 8px;
-  bottom: 7px;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: #475569;
-  cursor: pointer;
-  z-index: 2;
-}
-
-.date-picker-btn:hover {
-  background-color: #f1f5f9;
-  color: #2563eb;
 }
 
 @media (max-width: 1180px) {

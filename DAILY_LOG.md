@@ -3566,3 +3566,47 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [x] Kunci nilai `divisi` saat simpan peminjaman di `RiwayatPeminjamanView.vue` ke `karyawanTerpilih.value.divisi` supaya nggak tertimpa ketikan bebas.
 - **Kesulitan:** ---
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-21 // Minggu 3
+
+<!-- Pengerjaan task bulan 6 minggu 2 disini -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W2.T1
+- **Status:** done
+- **Capaian:** saya polish / perbaiki bug yang ada di aplikasi `simaset` ini, dan menambahkan beberapa fitur baru :
+  - [x] memperbaiki sistem login yang dimana kalau halaman di-refresh dia mental ke halaman login
+  - [x] menambahkan pencatatan tanggal & jam otomatis (WIB) saat pendaftaran aset baru maupun pembaruan data aset (`asetStore.js`)
+  - [x] menampilkan format tanggal dan jam WIB secara lengkap pada tabel, banner status aktif, spesifikasi aset, serta modal transaksi di halaman Riwayat Peminjaman, Detail Aset, dan Modul Peminjaman
+  - [x] mengunci input tanggal pinjam pada form Catat Peminjaman di halaman Riwayat Peminjaman agar tanggal dan jam transaksi selalu sinkron saat disimpan
+  - [x] membedakan indikator visual status perbaikan menjadi merah (`Menunggu Perbaikan`) saat baru dilaporkan Admin Peminjaman dan biru (`Sedang Diperbaiki`) setelah ditindaklanjuti Admin Aset pada halaman Detail Aset, Daftar Aset, Riwayat Peminjaman, dan Dashboard
+  - [x] menyinkronkan notifikasi lonceng Topbar, badge Sidebar Daftar Aset, filter `Perlu Tindak Lanjut`, serta banner peringatan Dashboard agar otomatis hilang ketika aset rusak sudah ditangani Admin Aset
+  - [x] memperbaiki form modal **Perbaiki Aset / Maintenance** pada `DetailAsetView.vue` dengan mengosongkan input rincian perbaikan secara default, menampilkan laporan awal dari Admin Peminjaman sebagai info *read-only*, serta mengunci dropdown **Tingkat Kerusakan** (`disabled`) agar tidak dapat diubah oleh Admin Aset
+- **Kesulitan:** waktu menambahkan / perbaiki fitur yang ada di aplikasi `simaset` pasti selalu ada bug lagi yang muncul. cuma gapapa kita perbaiki aja bug yang ada sambil mencari bug yang belum ketmeu / tidak keliatan.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W2.T3
+- **Status:** done
+- **Capaian:** jadi saya udah melakukan riset perbandingan 3 opsi BaaS/database untuk rencana migrasi aplikasi `simaset` dari `localStorage` ke database :
+  - **1. Supabase (SQL / PostgreSQL):**
+    - **Tipe & Struktur:** Database relasional (tabel baris dan kolom mirip MySQL) yang mendukung relasi antar tabel (`aset`, `karyawan`, `peminjaman`).
+    - **Auth Bawaan:** Tersedia (Supabase Auth, gratis hingga 50.000 pengguna aktif bulanan) untuk menggantikan simulasi login role admin di frontend nanti.
+    - **Kemudahan Setup & Free Tier:** Setup cloud cukup mudah dengan SDK resmi JS (`@supabase/supabase-js`) serta tampilan *Table Editor* mirip spreadsheet; paket gratis menyediakan 500 MB database, 1 GB storage, dan unlimited API request (otomatis *pause* jika gak aktif 7 hari, bisa di-restore).
+    - **Kecocokan dengan SIMASET:** Sangat cocok karna data `SIMASET` memang terstruktur dan saling berelasi antar aset, karyawan, dan riwayat peminjaman.
+  - **2. Firebase / Cloud Firestore (NoSQL / Document):**
+    - **Tipe & Struktur:** Database berbasis dokumen dan *collection* (bentuknya mirip objek JSON di `localStorage`).
+    - **Auth Bawaan:** Tersedia (Firebase Authentication) untuk login email/password maupun akun Google.
+    - **Kemudahan Setup & Free Tier:** Mudah disetup lewat akun Google tanpa kartu kredit dengan SDK resmi `firebase` serta fitur *real-time listener* bawaan; paket gratis (*Spark Plan*) menyediakan 1 GiB data, 50.000 baca/hari, dan 20.000 tulis/hari.
+    - **Kecocokan dengan SIMASET:** Cocok untuk transisi cepat karna format datanya mirip JSON dan *real-time*, tapi relasi antar data tetap harus diatur manual lewat kode frontend.
+  - **3. PocketBase (SQL / SQLite Self-Hosted):**
+    - **Tipe & Struktur:** Database relasional SQLite yang dikemas dalam 1 file program ringan lengkap dengan dashboard admin dan fitur *real-time*.
+    - **Auth Bawaan:** Tersedia (email/password, OAuth2, OTP) dan bisa memisahkan koleksi akun admin.
+    - **Kemudahan Setup & Free Tier:** Software gratis open-source (MIT) dan sangat cepat dijalankan di laptop lokal lewat SDK `pocketbase`, tetapi lebih teknis untuk dipakai online karena harus menyewa dan mengelola server/VPS sendiri.
+    - **Kecocokan dengan SIMASET:** Cukup cocok dari sisi struktur tabel relasional dan ringan untuk internal kantor, namun butuh usaha tambahan untuk urusan hosting server dibanding layanan cloud.
+- **Kesulitan:** masih belum tau saya mau pakai database yang mana untuk di pakai di aplikasi `simaset` nantinya.
+<!-- ENTRY END -->

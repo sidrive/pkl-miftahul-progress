@@ -96,7 +96,7 @@
               <tr>
                 <th>ASET</th>
                 <th>PEMINJAM &amp; CATATAN</th>
-                <th>TGL PINJAM</th>
+                <th>WAKTU PINJAM</th>
                 <th>ESTIMASI / KEMBALI</th>
                 <th>STATUS</th>
                 <th>AKSI</th>
@@ -140,14 +140,26 @@
                       v-if="item.keperluan"
                       :class="[
                         'riwayat-note',
-                        isMaintenanceRingan(item)
-                          ? 'riwayat-note--warning'
-                          : isLogMaintenance(item)
-                            ? 'riwayat-note--danger'
-                            : 'riwayat-note--pinjam'
+                        isSedangDiperbaikiLog(item)
+                          ? 'riwayat-note--info'
+                          : isMaintenanceRingan(item)
+                            ? 'riwayat-note--warning'
+                            : isLogMaintenance(item)
+                              ? 'riwayat-note--danger'
+                              : 'riwayat-note--pinjam'
                       ]"
                     >
-                      <strong>{{ isMaintenanceRingan(item) ? 'Perbaikan Ringan:' : isLogMaintenance(item) ? 'Maintenance:' : 'Keperluan:' }}</strong>
+                      <strong>
+                        {{
+                          isSedangDiperbaikiLog(item)
+                            ? 'Sedang Diperbaiki:'
+                            : isMaintenanceRingan(item)
+                              ? 'Perbaikan Ringan:'
+                              : isLogMaintenance(item)
+                                ? 'Maintenance:'
+                                : 'Keperluan:'
+                        }}
+                      </strong>
                       {{ item.keperluan }}
                     </div>
                     <div
@@ -179,19 +191,25 @@
                   </div>
                 </td>
                 <td class="text-nowrap" style="color:#64748b;">
-                  {{ formatTanggal(item.tglPinjam) }}
+                  {{ formatTanggalWaktu(item.tglPinjam, item.jamPinjam) }}
                 </td>
                 <td class="text-nowrap" style="color:#64748b;">
                   <template v-if="item.tglKembali">
                     <span style="color:#15803d; font-weight:600;">
-                      {{ formatTanggal(item.tglKembali) }}
+                      {{ formatTanggalWaktu(item.tglKembali, item.jamKembali) }}
                     </span>
                   </template>
-                  <template v-else-if="item.status === 'Dipinjamkan' && punyaEstimasiKembali(item)">
+                  <template
+                    v-else-if="(item.status === 'Dipinjamkan' || item.status === 'Maintenance') && punyaEstimasiKembali(item)"
+                  >
                     <span
                       :class="[
                         'estimasi-table-badge',
-                        isTransaksiTerlambat(item) ? 'estimasi-table-badge--late' : ''
+                        isSedangDiperbaikiLog(item)
+                          ? 'estimasi-table-badge--info'
+                          : isTransaksiTerlambat(item)
+                            ? 'estimasi-table-badge--late'
+                            : ''
                       ]"
                     >
                       Est: {{ formatTanggal(item.estimasiKembali) }}
@@ -203,14 +221,16 @@
                   <span
                     :class="[
                       'status-pill',
-                      item.status === 'Maintenance'
-                        ? isMaintenanceRingan(item)
-                          ? 'status-pill--yellow'
-                          : 'status-pill--red'
-                        : warnaStatus(item.status)
+                      isSedangDiperbaikiLog(item)
+                        ? 'status-pill--blue'
+                        : item.status === 'Maintenance'
+                          ? isMaintenanceRingan(item)
+                            ? 'status-pill--yellow'
+                            : 'status-pill--red'
+                          : warnaStatus(item.status)
                     ]"
                   >
-                    • {{ item.status }}
+                    • {{ isSedangDiperbaikiLog(item) ? 'Sedang Diperbaiki' : item.status }}
                   </span>
                 </td>
                 <td class="text-nowrap">
@@ -401,7 +421,6 @@
           />
         </div>
 
-        <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
         <div
           v-if="formPinjam.namaPeminjam.trim() && !karyawanTerpilih"
           class="quota-banner quota-banner--danger"
@@ -411,7 +430,6 @@
           </div>
         </div>
 
-        <!-- Indikator Kuota Peminjaman Karyawan Terpilih -->
         <div
           v-else-if="kuotaPeminjamTerpilih"
           :class="[
@@ -447,52 +465,20 @@
           </div>
         </div>
 
-        <!-- Baris Input Tanggal dengan Tombol Kalender Eksplisit -->
         <div class="form-row-2">
-          <div ref="boxTglPinjamRef" class="date-field-wrap">
-            <DsInput
-              v-model="formPinjam.tglPinjam"
-              label="Tanggal Pinjam"
-              type="date"
-            />
-            <button
-              type="button"
-              class="date-picker-btn"
-              title="Buka kalender Tanggal Pinjam"
-              aria-label="Buka kalender Tanggal Pinjam"
-              @click="bukaKalender(boxTglPinjamRef)"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-            </button>
-          </div>
+          <DsInput
+            v-model="formPinjam.tglPinjam"
+            label="Tanggal Pinjam"
+            type="date"
+            disabled
+          />
 
-          <div ref="boxEstimasiKembaliRef" class="date-field-wrap">
-            <DsInput
-              v-model="formPinjam.estimasiKembali"
-              label="Estimasi Kembali"
-              type="date"
-              :min="formPinjam.tglPinjam"
-            />
-            <button
-              type="button"
-              class="date-picker-btn"
-              title="Buka kalender Estimasi Kembali"
-              aria-label="Buka kalender Estimasi Kembali"
-              @click="bukaKalender(boxEstimasiKembaliRef)"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-            </button>
-          </div>
+          <DsInput
+            v-model="formPinjam.estimasiKembali"
+            label="Estimasi Kembali"
+            type="date"
+            :min="formPinjam.tglPinjam"
+          />
         </div>
 
         <div class="form-field">
@@ -534,7 +520,7 @@
         <div class="ringkasan-pinjam-box">
           <div><strong>Aset:</strong> {{ transaksiDipilih.namaAset }} ({{ transaksiDipilih.kodeAset }})</div>
           <div><strong>Peminjam:</strong> {{ transaksiDipilih.namaPeminjam }} ({{ transaksiDipilih.divisi }})</div>
-          <div><strong>Tanggal Pinjam:</strong> {{ formatTanggal(transaksiDipilih.tglPinjam) }}</div>
+          <div><strong>Waktu Pinjam:</strong> {{ formatTanggalWaktu(transaksiDipilih.tglPinjam, transaksiDipilih.jamPinjam) }}</div>
           <div v-if="punyaEstimasiKembali(transaksiDipilih)">
             <strong>Estimasi Kembali:</strong>
             <span :style="isTransaksiTerlambat(transaksiDipilih) ? 'color:#b91c1c; font-weight:700;' : ''">
@@ -597,7 +583,7 @@ const route = useRoute()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
-const { formatTanggal, warnaStatus } = useFormat()
+const { formatTanggal, formatTanggalWaktu, warnaStatus } = useFormat()
 const { bisaKelolaPeminjaman: bisaKelolaTransaksi } = useAuth()
 
 // 2. Helper aman membaca catatan pengembalian, deteksi kondisi rusak/maintenance, & navigasi
@@ -608,6 +594,10 @@ function ambilCatatanKembali(item) {
 
 function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
+}
+
+function isSedangDiperbaikiLog(item) {
+  return item?.status === 'Maintenance' && item?.namaPeminjam !== 'Admin Peminjaman'
 }
 
 function isMaintenanceRingan(item) {
@@ -683,7 +673,7 @@ function bukaDetailAset(kodeAset) {
   })
 }
 
-// 3. State filter, pencarian, paginasi (dipulihkan dari URL query), dan modal
+// 3. State filter, pencarian, paginasi, dan modal
 const isLoading = ref(true)
 const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const filterStatus = ref(typeof route.query.status === 'string' ? route.query.status : 'Semua')
@@ -703,25 +693,7 @@ const transaksiDipilih = ref(null)
 
 const dropdownAsetTerbuka = ref(false)
 const dropdownKaryawanTerbuka = ref(false)
-const boxTglPinjamRef = ref(null)
-const boxEstimasiKembaliRef = ref(null)
 
-function bukaKalender(wrapperEl) {
-  const inputEl = wrapperEl?.querySelector('input[type="date"]')
-  if (!inputEl) return
-  inputEl.focus()
-  if (typeof inputEl.showPicker === 'function') {
-    try {
-      inputEl.showPicker()
-    } catch {
-      inputEl.click()
-    }
-  } else {
-    inputEl.click()
-  }
-}
-
-// 4. Muat seluruh store saat halaman dibuka & pastikan halaman aktif valid
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
@@ -735,7 +707,6 @@ onMounted(() => {
   }, 250)
 })
 
-// 5. Opsi dropdown filter status & kondisi aset
 const opsiFilterStatus = [
   { value: 'Semua', label: 'Status: Semua' },
   { value: 'Dipinjamkan', label: 'Status: Dipinjamkan' },
@@ -750,7 +721,6 @@ const opsiKondisi = [
   { value: 'Rusak Berat', label: 'Rusak Berat' }
 ]
 
-// 6. Daftar aset berstatus 'Tersedia' untuk saran autocomplete
 const daftarAsetTersedia = computed(() =>
   asetStore.daftarAset.filter((a) => a.status === 'Tersedia')
 )
@@ -794,7 +764,6 @@ function pilihAset(asetItem) {
   dropdownAsetTerbuka.value = false
 }
 
-// 7. Strict autocomplete & cek kuota karyawan terdaftar
 function infoKuotaKaryawan(karyawanItem) {
   return peminjamanStore.cekKuotaKaryawan(karyawanItem.kode, karyawanItem.nama)
 }
@@ -869,7 +838,6 @@ function pilihKaryawan(karyawanItem) {
   dropdownKaryawanTerbuka.value = false
 }
 
-// 8. State Form Modal Peminjaman & Pengembalian serta sinkronisasi input
 const formPinjam = reactive({
   inputAset: '',
   kodeAset: '',
@@ -921,13 +889,12 @@ watch(
   }
 )
 
-// 9. Filter & Paginasi Reaktif dari peminjamanStore (pertahankan halaman saat transaksi berubah)
 const transaksiTersaring = computed(() => {
   const query = kataKunci.value.trim().toLowerCase()
   return peminjamanStore.daftarPeminjaman.filter((item) => {
-    const tglPinjamTampil = formatTanggal(item.tglPinjam).toLowerCase()
+    const tglPinjamTampil = formatTanggalWaktu(item.tglPinjam, item.jamPinjam).toLowerCase()
     const tglKembaliTampil = item.tglKembali
-      ? formatTanggal(item.tglKembali).toLowerCase()
+      ? formatTanggalWaktu(item.tglKembali, item.jamKembali).toLowerCase()
       : ''
 
     const cocokCari =
@@ -974,7 +941,6 @@ function resetFilter() {
   filterStatus.value = 'Semua'
 }
 
-// 10. Buka Modal & Simpan Catat Peminjaman (menggunakan tanggal lokal WIB)
 function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
@@ -1044,7 +1010,6 @@ function simpanPeminjaman() {
   pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
 
-// 11. Buka Modal & Simpan Pengembalian (menggunakan logika terpusat di peminjamanStore)
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
   transaksiDipilih.value = transaksi
@@ -1092,6 +1057,11 @@ function simpanPengembalian() {
   flex-shrink: 0;
 }
 
+.status-pill--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
 .estimasi-table-badge {
   display: inline-block;
   font-size: 0.74rem;
@@ -1101,6 +1071,12 @@ function simpanPengembalian() {
   border: 1px solid #fde68a;
   padding: 2px 7px;
   border-radius: 6px;
+}
+
+.estimasi-table-badge--info {
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
 }
 
 .estimasi-table-badge--late {
@@ -1185,6 +1161,12 @@ function simpanPengembalian() {
   background-color: #f8fafc;
   color: #475569;
   border: 1px solid #e2e8f0;
+}
+
+.riwayat-note--info {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
 }
 
 .riwayat-note--kembali {
@@ -1390,7 +1372,6 @@ function simpanPengembalian() {
   color: #b91c1c;
 }
 
-/* Kotak Info Kuota Peminjaman */
 .quota-banner {
   padding: 10px 12px;
   border-radius: 8px;
@@ -1436,48 +1417,6 @@ function simpanPengembalian() {
 .quota-banner-warn {
   font-size: 0.74rem;
   font-weight: 600;
-}
-
-/* Date Field dengan Tombol Kalender Eksplisit */
-.date-field-wrap {
-  position: relative !important;
-  width: 100%;
-  min-width: 0;
-}
-
-.date-field-wrap :deep(input[type='date']) {
-  padding-right: 36px !important;
-}
-
-.date-field-wrap :deep(input[type='date']::-webkit-calendar-picker-indicator) {
-  opacity: 0;
-  position: absolute;
-  right: 0;
-  width: 34px;
-  height: 100%;
-  cursor: pointer;
-}
-
-.date-picker-btn {
-  position: absolute !important;
-  right: 8px;
-  bottom: 7px;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: #475569;
-  cursor: pointer;
-  z-index: 2;
-}
-
-.date-picker-btn:hover {
-  background-color: #f1f5f9;
-  color: #2563eb;
 }
 
 .filter-select-row {

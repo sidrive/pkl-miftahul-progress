@@ -15,7 +15,6 @@
           <h2 class="brand-title">SIMASET</h2>
           <span class="brand-subtitle">Sistem Manajemen Informasi Aset</span>
         </div>
-        <!-- Tombol Tutup Sidebar Khusus Layar HP -->
         <button
           type="button"
           class="sidebar-close-btn"
@@ -44,19 +43,18 @@
         >
           <span>Daftar Aset</span>
           <span
-            v-if="tampilNotifKondisiAset && asetStore.totalNotifKondisi > 0"
+            v-if="tampilNotifKondisiAset && jumlahNotifKondisiBelumDitangani > 0"
             :class="[
               'sidebar-notif-badge',
-              asetStore.asetMaintenance.length > 0
+              adaMaintenanceBelumDitangani
                 ? 'sidebar-notif-badge--danger'
                 : 'sidebar-notif-badge--warning'
             ]"
-            :title="`${asetStore.totalNotifKondisi} aset perlu perhatian`"
+            :title="`${jumlahNotifKondisiBelumDitangani} aset perlu perhatian`"
           >
-            {{ asetStore.totalNotifKondisi }}
+            {{ jumlahNotifKondisiBelumDitangani }}
           </span>
         </router-link>
-        <!-- Riwayat Peminjaman tampil untuk semua kecuali Admin 3 (admin_karyawan); Admin 1 bersifat read-only -->
         <router-link
           v-if="userLogin.role !== 'admin_karyawan'"
           to="/riwayat"
@@ -76,7 +74,6 @@
             {{ peminjamanTerlambat.length }}
           </span>
         </router-link>
-        <!-- Menu Data Karyawan khusus untuk Superadmin & Admin 3 (admin_karyawan) -->
         <router-link
           v-if="bisaKelolaKaryawan"
           to="/karyawan"
@@ -86,7 +83,6 @@
         >
           Data Karyawan
         </router-link>
-        <!-- Menu Profil & Histori Saya tampil untuk semua role karena setiap user juga bisa meminjam aset -->
         <router-link
           to="/profil"
           class="nav-item"
@@ -116,7 +112,6 @@
     <div class="main-wrapper">
       <header class="topbar">
         <div class="topbar-left-group">
-          <!-- Tombol Garis Tiga (Hamburger) Khusus Layar HP -->
           <button
             type="button"
             class="hamburger-btn"
@@ -182,7 +177,7 @@
               </div>
 
               <div v-else class="notif-list">
-                <!-- Item 1: Peminjaman Melewati Estimasi Kembali (Untuk Admin 2, Superadmin, & Staff terkait) -->
+                <!-- Item 1: Peminjaman Melewati Estimasi Kembali -->
                 <button
                   v-for="pinjam in notifTerlambatTampil"
                   :key="`late-${pinjam.id}`"
@@ -202,7 +197,7 @@
                   </div>
                 </button>
 
-                <!-- Item 2: Kondisi Aset Rusak / Maintenance (Khusus Superadmin & Admin Aset) -->
+                <!-- Item 2: Kondisi Aset Rusak yang Belum Ditangani Admin Aset -->
                 <button
                   v-for="item in notifKondisiTampil"
                   :key="`cond-${item.id}`"
@@ -295,7 +290,6 @@ function segarkanDataUser() {
 }
 
 function handleKlikLuarNotif(event) {
-  if (!dropdownNotifTerbuka.value) return
   if (notifWrapperRef.value && !notifWrapperRef.value.contains(event.target)) {
     dropdownNotifTerbuka.value = false
   }
@@ -344,7 +338,19 @@ const inisialUser = computed(() => {
   return userLogin.value.nama ? userLogin.value.nama.charAt(0).toUpperCase() : 'U'
 })
 
-// 4. Filter notifikasi keterlambatan & kondisi aset sesuai role yang sedang login
+// Helper mengecek apakah aset yang rusak sudah dijadwalkan perbaikan oleh Admin Aset
+function isAsetSudahDitangani(asetItem) {
+  if (asetItem?.status !== 'Perbaikan') return false
+  const log = peminjamanStore.daftarPeminjaman.find(
+    (p) =>
+      String(p.kodeAset || '').toLowerCase() === String(asetItem.id || '').toLowerCase() &&
+      p.status === 'Maintenance' &&
+      !p.tglKembali
+  )
+  return log?.namaPeminjam !== 'Admin Peminjaman'
+}
+
+// 4. Filter notifikasi keterlambatan & kondisi aset yang belum ditangani Admin Aset
 const peminjamanTerlambat = computed(() => {
   const hariIni = ambilTanggalHariIniLokal()
   return peminjamanStore.daftarPeminjaman.filter(
@@ -373,9 +379,19 @@ const notifTerlambatTampil = computed(() => {
   return []
 })
 
+const asetKondisiBelumDitangani = computed(() =>
+  asetStore.asetBermasalah.filter((item) => !isAsetSudahDitangani(item))
+)
+
+const jumlahNotifKondisiBelumDitangani = computed(() => asetKondisiBelumDitangani.value.length)
+
+const adaMaintenanceBelumDitangani = computed(() =>
+  asetKondisiBelumDitangani.value.some((item) => item.status === 'Perbaikan')
+)
+
 const notifKondisiTampil = computed(() => {
   if (tampilNotifKondisiAset.value) {
-    return asetStore.asetBermasalah
+    return asetKondisiBelumDitangani.value
   }
   return []
 })
@@ -409,7 +425,7 @@ const pesanKosongNotif = computed(() => {
   if (userLogin.value.role === 'admin_karyawan') {
     return 'Tidak ada notifikasi baru saat ini.'
   }
-  return 'Semua aset dalam kondisi baik dan siap digunakan.'
+  return 'Semua aset dalam kondisi baik atau sedang dalam proses perbaikan.'
 })
 
 const tooltipNotifTopbar = computed(() => {
@@ -444,11 +460,9 @@ function lihatSemuaNotif() {
     return
   }
   if (notifKondisiTampil.value.length > 0) {
-    const statusFilter =
-      asetStore.asetMaintenance.length > 0 ? 'Perbaikan' : 'Rusak Ringan'
     router.push({
       path: '/aset',
-      query: { status: statusFilter }
+      query: { status: 'PerluTindakLanjut' }
     })
   } else {
     router.push('/riwayat')
@@ -492,7 +506,8 @@ function handleLogout() {
   sidebarTerbuka.value = false
   dropdownNotifTerbuka.value = false
   sessionStorage.removeItem('simaset_user')
-  router.push('/login')
+  localStorage.removeItem('simaset_user')
+  router.replace('/login')
 }
 </script>
 

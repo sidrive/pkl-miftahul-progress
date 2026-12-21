@@ -1,17 +1,21 @@
 <!-- Bagian dari pengerjaan Task T3.1 -->
-=========================================
-
 <template>
   <div>
-    <!-- Class dinamis ditambahin `ds-button--${size}` -->
-    <button :class="['ds-button', `ds-button--${variant}`, `ds-button--${size}`]" :disabled="disabled">
+    <button
+      v-bind="$attrs"
+      :class="['ds-button', `ds-button--${variant}`, `ds-button--${size}`]"
+      :disabled="disabled"
+    >
       <slot />
     </button>
-
   </div>
 </template>
 
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 defineProps({
   // Saklar 1: Varian Warna (Putaran 1)
   variant: {
@@ -83,11 +87,10 @@ defineProps({
 .ds-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  pointer-events: none; /* Mencegah aksi klik sama sekali */
+  pointer-events: none;
 }
 
-/* T4 minggu 2 bulan 4 */
-/* Varian baru khusus warna hijau/toska kasir */
+/* Varian hijau/toska */
 .ds-button--success {
   background-color: var(--color-mint-500);
   color: #111111;

@@ -94,7 +94,7 @@
                   <span class="kode-aset-wrap">
                     <span>{{ item.id }}</span>
                     <span
-                      v-if="item.kondisi === 'Rusak Ringan'"
+                      v-if="item.kondisi === 'Rusak Ringan' && item.status !== 'Perbaikan'"
                       class="kode-warning-badge"
                       title="Kondisi fisik: Rusak Ringan"
                       aria-label="Kondisi fisik: Rusak Ringan"
@@ -126,14 +126,22 @@
                           </template>
                         </span>
                       </div>
+                      <div
+                        v-else-if="isSedangDiperbaiki(item) && infoPerbaikanAktif(item.id)?.punyaEstimasi"
+                        class="aset-pinjam-meta"
+                      >
+                        <span class="estimasi-info-text">
+                          Est. Selesai: {{ formatTanggal(infoPerbaikanAktif(item.id).estimasiKembali) }}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </td>
                 <td class="text-nowrap">{{ item.kategori }}</td>
                 <td class="text-nowrap">
                   <div class="status-cell-stack">
-                    <span :class="['status-pill', warnaStatus(item.status)]">
-                      • {{ labelStatus(item.status) }}
+                    <span :class="['status-pill', warnaStatusItem(item)]">
+                      • {{ labelStatusItem(item) }}
                     </span>
                     <span
                       v-if="item.kondisi === 'Rusak Ringan' && item.status !== 'Perbaikan'"
@@ -209,6 +217,33 @@ const labelFilterAktif = computed(() => {
   return filterStatus.value
 })
 
+// Helper status perbaikan aktif (menunggu Admin Aset vs sedang diperbaiki Admin Aset)
+function infoPerbaikanAktif(idAset) {
+  const log = peminjamanStore.daftarPeminjaman.find(
+    (p) =>
+      String(p.kodeAset || '').toLowerCase() === String(idAset || '').toLowerCase() &&
+      p.status === 'Maintenance' &&
+      !p.tglKembali
+  )
+  if (!log) return null
+  const estimasi = String(log.estimasiKembali || '').trim()
+  return {
+    namaPeminjam: log.namaPeminjam,
+    estimasiKembali: estimasi,
+    punyaEstimasi: Boolean(estimasi && estimasi !== '-')
+  }
+}
+
+function isMenungguPerbaikan(item) {
+  if (item?.status !== 'Perbaikan') return false
+  const info = infoPerbaikanAktif(item.id)
+  return info?.namaPeminjam === 'Admin Peminjaman'
+}
+
+function isSedangDiperbaiki(item) {
+  return item?.status === 'Perbaikan' && !isMenungguPerbaikan(item)
+}
+
 // Helper cek informasi peminjaman aktif & status melewati estimasi kembali
 function infoPinjamAktif(idAset) {
   const aktif = peminjamanStore.peminjamanAktifByAset(idAset)
@@ -224,7 +259,7 @@ function infoPinjamAktif(idAset) {
   }
 }
 
-// 3. Pilihan dropdown status & kondisi rusak ringan (termasuk filter gabungan Perlu Tindak Lanjut)
+// 3. Pilihan dropdown status & kondisi rusak ringan
 const opsiFilterStatus = computed(() => {
   const daftar = asetStore.daftarAset
   const totalSemua = daftar.length
@@ -235,7 +270,7 @@ const opsiFilterStatus = computed(() => {
     (item) => item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan'
   ).length
   const totalTindakLanjut = daftar.filter(
-    (item) => item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
+    (item) => isMenungguPerbaikan(item) || (item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan')
   ).length
 
   return [
@@ -248,13 +283,12 @@ const opsiFilterStatus = computed(() => {
   ]
 })
 
-// Helper ambil nomor urut dari kode aset (misal AST-007 -> 7)
 function ambilNomorKode(id) {
   const match = String(id || '').match(/(\d+)/)
   return match ? parseInt(match[1], 10) : 0
 }
 
-// 4. Fungsi penyaring & pengurutan daftar aset (aset/kode terbaru di awal, aset lama di akhir)
+// 4. Fungsi penyaring & pengurutan daftar aset
 function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   const hasil = asetStore.daftarAset.filter((item) => {
@@ -268,7 +302,7 @@ function jalankanFilter(pertahankanHalaman = false) {
       filterStatus.value === 'Semua'
         ? true
         : filterStatus.value === 'PerluTindakLanjut'
-          ? item.status === 'Perbaikan' || item.kondisi === 'Rusak Ringan'
+          ? isMenungguPerbaikan(item) || (item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan')
           : filterStatus.value === 'Rusak Ringan'
             ? item.status !== 'Perbaikan' && item.kondisi === 'Rusak Ringan'
             : item.status === filterStatus.value
@@ -292,13 +326,11 @@ function jalankanFilter(pertahankanHalaman = false) {
   }
 }
 
-// 5. Reset pencarian & filter status
 function resetFilter() {
   kataKunci.value = ''
   filterStatus.value = 'Semua'
 }
 
-// 6. Buka detail aset sambil menyimpan posisi halaman & filter terakhir
 function bukaDetailAset(idAset) {
   const query = {}
   if (halamanAktif.value > 1) query.page = String(halamanAktif.value)
@@ -311,7 +343,6 @@ function bukaDetailAset(idAset) {
   })
 }
 
-// 7. Muat data aset & transaksi peminjaman saat halaman pertama dibuka
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
@@ -321,7 +352,6 @@ onMounted(() => {
   }, 300)
 })
 
-// 8. Pantau perubahan kata kunci & dropdown filter (debounce 250ms)
 let timerFilter = null
 watch([kataKunci, filterStatus], () => {
   isFiltering.value = true
@@ -332,21 +362,23 @@ watch([kataKunci, filterStatus], () => {
   }, 250)
 })
 
-// 9. Potong data untuk halaman paginasi aktif (5 aset per halaman)
 const asetPerHalaman = computed(() => {
   const mulai = (halamanAktif.value - 1) * itemPerHalaman
   return asetTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 10. Mapping warna & label badge status aset sesuai Figma
-function warnaStatus(status) {
-  if (status === 'Tersedia') return 'status-pill--green'
-  if (status === 'Dipinjam') return 'status-pill--yellow'
+// 10. Mapping warna & label badge status aset
+function warnaStatusItem(item) {
+  if (item.status === 'Tersedia') return 'status-pill--green'
+  if (item.status === 'Dipinjam') return 'status-pill--yellow'
+  if (isSedangDiperbaiki(item)) return 'status-pill--blue'
   return 'status-pill--red'
 }
 
-function labelStatus(status) {
-  return status === 'Perbaikan' ? 'Maintenance' : status
+function labelStatusItem(item) {
+  if (isSedangDiperbaiki(item)) return 'Sedang Diperbaiki'
+  if (isMenungguPerbaikan(item)) return 'Menunggu Perbaikan'
+  return item.status === 'Perbaikan' ? 'Maintenance' : item.status
 }
 </script>
 
@@ -409,11 +441,22 @@ function labelStatus(status) {
   font-weight: 500;
 }
 
+.estimasi-info-text {
+  font-size: 0.72rem;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
 .status-cell-stack {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+}
+
+.status-pill--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
 }
 
 .kondisi-ringan-chip {
