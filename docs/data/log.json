@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-21",
+    "task": "M6.W2.T3",
+    "status": "done",
+    "capaian": "jadi saya udah melakukan riset perbandingan 3 opsi BaaS/database untuk rencana migrasi aplikasi `simaset` dari `localStorage` ke database :",
+    "kesulitan": "masih belum tau saya mau pakai database yang mana untuk di pakai di aplikasi `simaset` nantinya."
+  },
+  {
+    "date": "2026-12-21",
+    "task": "M6.W2.T1",
+    "status": "done",
+    "capaian": "saya polish / perbaiki bug yang ada di aplikasi `simaset` ini, dan menambahkan beberapa fitur baru :",
+    "kesulitan": "waktu menambahkan / perbaiki fitur yang ada di aplikasi `simaset` pasti selalu ada bug lagi yang muncul. cuma gapapa kita perbaiki aja bug yang ada sambil mencari bug yang belum ketmeu / tidak keliatan."
+  },
+  {
     "date": "2026-12-18",
     "task": "M6.W1.T3",
     "status": "---",

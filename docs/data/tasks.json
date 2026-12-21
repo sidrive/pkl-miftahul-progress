@@ -1592,17 +1592,17 @@
           {
             "id": "M6.W2.T1",
             "text": "Lanjutan eksplorasi bebas aplikasi SIMASET (bug fixing/polish/fitur kecil sesuai temuan Gazi sendiri, gak perlu menunggu breakdown resmi tiap poin) — **tetap pakai ID task yang jelas & spesifik** tiap entry log (lihat catatan `M6.W1.T4`, jangan ulangi pola ID generik tanpa nomor)",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W2.T2",
             "text": "Baca modul `M6-W2-database-dasar.md` sampai paham: kenapa `localStorage` gak cukup buat aplikasi nyata, beda dasar SQL vs NoSQL, dan opsi-opsi BaaS yang realistis dipakai dari frontend Vue tanpa perlu bikin backend sendiri dari nol",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W2.T3",
             "text": "Riset & bandingkan minimal 2-3 opsi database/BaaS (boleh dari modul, boleh hasil riset sendiri) — tulis perbandingan di log: tipe (SQL/NoSQL), auth bawaan, kemudahan setup, kecocokan sama kebutuhan SIMASET (lihat kriteria lengkap di modul)",
-            "done": false
+            "done": true
           },
           {
             "id": "M6.W2.T4",
