@@ -190,6 +190,7 @@
               type="button"
               variant="primary"
               size="medium"
+              :disabled="!formLengkap"
               @click="simpanForm"
             >
               {{ isEdit ? "Simpan Perubahan" : "Simpan Aset" }}
@@ -305,6 +306,27 @@ const kodeDuplikatRealTime = computed(() => {
     .toUpperCase();
   if (!kodeCek) return false;
   return asetStore.daftarAset.some((a) => a.id.toUpperCase() === kodeCek);
+});
+
+const formLengkap = computed(() => {
+  const namaOk = Boolean(String(form.nama || "").trim());
+  const kodeOk =
+    Boolean(String(form.id || "").trim()) && !kodeDuplikatRealTime.value;
+  const seriOk = panjangNomorSeriBersih.value >= 5;
+  const kategoriOk = Boolean(String(form.kategori || "").trim());
+  const lokasiOk = Boolean(String(form.lokasi || "").trim());
+  const tanggalOk = !form.tanggalBeli || form.tanggalBeli <= hariIni;
+  const keteranganOk = Boolean(String(form.keterangan || "").trim());
+
+  return (
+    namaOk &&
+    kodeOk &&
+    seriOk &&
+    kategoriOk &&
+    lokasiOk &&
+    tanggalOk &&
+    keteranganOk
+  );
 });
 
 // 4. Daftar saran unik untuk Kategori & Lokasi Penyimpanan
@@ -523,6 +545,13 @@ function simpanForm() {
     return;
   }
 
+  const keteranganTrim = String(form.keterangan || "").trim();
+  if (!keteranganTrim) {
+    pesanError.value =
+      "Catatan / spesifikasi aset wajib diisi dan tidak boleh kosong.";
+    return;
+  }
+
   const kategoriFinal = rapikanNilaiDenganDaftar(
     form.kategori,
     daftarKategoriUnik.value,
@@ -576,7 +605,7 @@ function simpanForm() {
   form.nama = form.nama.trim();
   form.nomorSeri = nomorSeriTrim;
   form.lokasi = lokasiFinal;
-  form.keterangan = (form.keterangan || "").trim();
+  form.keterangan = keteranganTrim;
   form.kategori = kategoriFinal;
 
   if (isEdit.value) {

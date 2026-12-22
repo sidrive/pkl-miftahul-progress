@@ -10,10 +10,19 @@
         v-if="bisaKelolaAset"
         variant="primary"
         size="medium"
-        @click="router.push('/aset/tambah')"
+        @click="bukaModalTambahAset"
       >
         + Tambah Aset
       </DsButton>
+    </div>
+
+    <!-- Notifikasi Sukses Tambah Aset -->
+    <div
+      v-if="pesanSukses"
+      class="status-pill status-pill--green"
+      style="border-radius:8px; padding:10px 14px;"
+    >
+      {{ pesanSukses }}
     </div>
 
     <!-- Bar Pencarian & Filter Status -->
@@ -68,7 +77,7 @@
             v-if="bisaKelolaAset"
             variant="primary"
             size="small"
-            @click="router.push('/aset/tambah')"
+            @click="bukaModalTambahAset"
           >
             + Tambah Aset
           </DsButton>
@@ -173,6 +182,12 @@
         />
       </div>
     </DsCard>
+
+    <!-- Modal Popup Tambah Aset -->
+    <FormAsetModal
+      v-model="modalTambahAsetTerbuka"
+      @saved="setelahTambahAset"
+    />
   </div>
 </template>
 
@@ -188,6 +203,7 @@ import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
+import FormAsetModal from '../components/FormAsetModal.vue'
 
 // 1. Inisialisasi route, router, Pinia store aset & peminjaman, formatter, & hak akses
 const route = useRoute()
@@ -197,7 +213,7 @@ const peminjamanStore = usePeminjamanStore()
 const { formatTanggal } = useFormat()
 const { bisaKelolaAset } = useAuth()
 
-// 2. State untuk loading, pencarian, filter status/kondisi, dan paginasi
+// 2. State untuk loading, pencarian, filter status/kondisi, paginasi, & modal tambah aset
 const isLoading = ref(true)
 const isFiltering = ref(false)
 const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -206,6 +222,8 @@ const asetTersaring = ref([])
 const halamanAwalQuery = Number(route.query.page)
 const halamanAktif = ref(Number.isInteger(halamanAwalQuery) && halamanAwalQuery > 0 ? halamanAwalQuery : 1)
 const itemPerHalaman = 5
+const modalTambahAsetTerbuka = ref(false)
+const pesanSukses = ref('')
 
 const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
@@ -329,6 +347,16 @@ function jalankanFilter(pertahankanHalaman = false) {
 function resetFilter() {
   kataKunci.value = ''
   filterStatus.value = 'Semua'
+}
+
+function bukaModalTambahAset() {
+  pesanSukses.value = ''
+  modalTambahAsetTerbuka.value = true
+}
+
+function setelahTambahAset({ aset: asetBaru }) {
+  jalankanFilter(false)
+  pesanSukses.value = `Aset ${asetBaru.nama} (${asetBaru.id}) berhasil ditambahkan ke inventaris.`
 }
 
 function bukaDetailAset(idAset) {

@@ -418,7 +418,7 @@
             variant="primary"
             size="medium"
             :disabled="
-              !karyawanTerpilih ||
+              !formPinjamLengkap ||
               Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)
             "
           >
@@ -471,7 +471,12 @@
           <DsButton type="button" variant="secondary" size="medium" @click="modalKembaliTerbuka = false">
             Batal
           </DsButton>
-          <DsButton type="submit" variant="success" size="medium">
+          <DsButton
+            type="submit"
+            variant="success"
+            size="medium"
+            :disabled="!formKembali.catatan.trim()"
+          >
             Tandai Dikembalikan
           </DsButton>
         </div>
@@ -686,6 +691,22 @@ const kuotaPeminjamTerpilih = computed(() => {
   )
 })
 
+const formPinjamLengkap = computed(() => {
+  const asetAda = Boolean(
+    formPinjam.kodeAset
+      ? asetStore.ambilAsetById(formPinjam.kodeAset)
+      : cariAsetDariInput(formPinjam.inputAset)
+  )
+  return Boolean(
+    asetAda &&
+    karyawanTerpilih.value &&
+    String(formPinjam.divisi || '').trim() &&
+    formPinjam.tglPinjam &&
+    formPinjam.estimasiKembali &&
+    formPinjam.keperluan.trim()
+  )
+})
+
 // Menyaring daftar karyawan berdasarkan kolom Divisi yang diketik dan teks Nama Peminjam
 const karyawanSaranTersaring = computed(() => {
   const kataNama = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
@@ -824,12 +845,24 @@ function simpanPeminjaman() {
     errorModal.value = 'Peminjam wajib dipilih dari daftar karyawan yang terdaftar.'
     return
   }
+  if (!String(formPinjam.divisi || '').trim()) {
+    errorModal.value = 'Divisi / Departemen wajib diisi.'
+    return
+  }
   if (!formPinjam.tglPinjam) {
     errorModal.value = 'Tanggal pinjam wajib diisi.'
     return
   }
-  if (formPinjam.estimasiKembali && formPinjam.estimasiKembali < formPinjam.tglPinjam) {
+  if (!formPinjam.estimasiKembali) {
+    errorModal.value = 'Tanggal estimasi kembali wajib diisi.'
+    return
+  }
+  if (formPinjam.estimasiKembali < formPinjam.tglPinjam) {
     errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    return
+  }
+  if (!formPinjam.keperluan.trim()) {
+    errorModal.value = 'Keperluan pinjam wajib diisi.'
     return
   }
 
@@ -866,6 +899,7 @@ function bukaModalKembali(transaksi) {
 function simpanPengembalian() {
   if (!transaksiDipilih.value) return
   const catatanBersih = formKembali.catatan.trim()
+  if (!catatanBersih) return
   const namaAset = transaksiDipilih.value.namaAset
   const kodeAset = transaksiDipilih.value.kodeAset
 

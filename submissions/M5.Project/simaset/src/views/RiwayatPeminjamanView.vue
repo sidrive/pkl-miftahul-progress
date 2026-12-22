@@ -500,7 +500,7 @@
             variant="primary"
             size="medium"
             :disabled="
-              !karyawanTerpilih ||
+              !formPinjamLengkap ||
               Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)
             "
           >
@@ -553,7 +553,12 @@
           <DsButton type="button" variant="secondary" size="medium" @click="modalKembaliTerbuka = false">
             Batal
           </DsButton>
-          <DsButton type="submit" variant="success" size="medium">
+          <DsButton
+            type="submit"
+            variant="success"
+            size="medium"
+            :disabled="!formKembali.catatan.trim()"
+          >
             Tandai Dikembalikan
           </DsButton>
         </div>
@@ -606,12 +611,15 @@ function isMaintenanceRingan(item) {
 
 function tipeCatatanKembali(item) {
   const kondisi = String(item?.kondisiKembali || '').toLowerCase()
-  const catatan = ambilCatatanKembali(item).toLowerCase()
+  if (kondisi === 'rusak berat') return 'danger'
+  if (kondisi === 'rusak ringan') return 'warning'
+  if (kondisi === 'baik' || kondisi === 'sangat baik') return 'kembali'
 
-  if (kondisi === 'rusak berat' || /rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
+  const catatan = ambilCatatanKembali(item).toLowerCase()
+  if (/rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
     return 'danger'
   }
-  if (kondisi === 'rusak ringan' || /rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
+  if (/rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
     return 'warning'
   }
   return 'kembali'
@@ -799,6 +807,22 @@ const kuotaPeminjamTerpilih = computed(() => {
   )
 })
 
+const formPinjamLengkap = computed(() => {
+  const asetAda = Boolean(
+    formPinjam.kodeAset
+      ? asetStore.ambilAsetById(formPinjam.kodeAset)
+      : cariAsetDariInput(formPinjam.inputAset)
+  )
+  return Boolean(
+    asetAda &&
+    karyawanTerpilih.value &&
+    String(formPinjam.divisi || '').trim() &&
+    formPinjam.tglPinjam &&
+    formPinjam.estimasiKembali &&
+    formPinjam.keperluan.trim()
+  )
+})
+
 const karyawanSaranTersaring = computed(() => {
   const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
   if (!kata) return daftarKaryawan.value
@@ -980,12 +1004,24 @@ function simpanPeminjaman() {
     errorModal.value = 'Peminjam wajib dipilih dari daftar karyawan yang terdaftar.'
     return
   }
+  if (!String(formPinjam.divisi || '').trim()) {
+    errorModal.value = 'Divisi / Departemen wajib diisi.'
+    return
+  }
   if (!formPinjam.tglPinjam) {
     errorModal.value = 'Tanggal pinjam wajib diisi.'
     return
   }
-  if (formPinjam.estimasiKembali && formPinjam.estimasiKembali < formPinjam.tglPinjam) {
+  if (!formPinjam.estimasiKembali) {
+    errorModal.value = 'Tanggal estimasi kembali wajib diisi.'
+    return
+  }
+  if (formPinjam.estimasiKembali < formPinjam.tglPinjam) {
     errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    return
+  }
+  if (!formPinjam.keperluan.trim()) {
+    errorModal.value = 'Keperluan pinjam wajib diisi.'
     return
   }
 
@@ -1022,6 +1058,7 @@ function bukaModalKembali(transaksi) {
 function simpanPengembalian() {
   if (!transaksiDipilih.value) return
   const catatanBersih = formKembali.catatan.trim()
+  if (!catatanBersih) return
   const namaAset = transaksiDipilih.value.namaAset
   const kodeAset = transaksiDipilih.value.kodeAset
 

@@ -3610,3 +3610,36 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
     - **Kecocokan dengan SIMASET:** Cukup cocok dari sisi struktur tabel relasional dan ringan untuk internal kantor, namun butuh usaha tambahan untuk urusan hosting server dibanding layanan cloud.
 - **Kesulitan:** masih belum tau saya mau pakai database yang mana untuk di pakai di aplikasi `simaset` nantinya.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-22
+
+<!-- ENTRY START -->
+
+### Task: M6.W2.T1.1
+- **Status:** done
+- **Capaian:** jadi saya melakukan polish aplikasi nya lagi dan menemukan bug:
+  - [x] memperbaiki warna kotak **Hasil Perbaikan** di tabel riwayat `DetailAsetView.vue` yang sebelumnya ikut berubah jadi merah atau oranye gara-gara ada kata kunci kerusakan (seperti "retak" atau "patah") di catatan teknisi, padahal kondisi akhirnya sudah dipilih `Baik` atau `Sangat Baik`
+  - [x] menghapus opsi `Rusak Berat` pada dropdown **Kondisi Setelah Perbaikan** di modal **Selesai Perbaikan**, supaya aset yang kondisinya masih rusak berat tidak lolos berubah status menjadi `Tersedia` dan ikut terpinjam
+  - [x] perbaikan bug warna badge catatan pengembalian (`tipeCatatanKembali`) pada `RiwayatPeminjamanView.vue` dan `DetailAsetView.vue` agar memprioritaskan kondisi fisik pengembalian (`Baik` / `Sangat Baik` tetap hijau) sebelum pengecekan kata kunci catatan.
+  - [x] penambahan validasi kelengkapan form peminjaman wajib isi (`formPinjamLengkap`), penguncian tombol `Simpan Peminjaman` (`:disabled`), dan pengecekan tanggal estimasi kembali pada `ModulPeminjamanAdmin.vue`, `RiwayatPeminjamanView.vue`, dan `DetailAsetView.vue`.
+  - [x] memperbaiki form `tambah aset` dan `edit aset` (`FormAsetView.vue`) dimana sebelum nya bisa input aset tanpa mengisi kolom catatan dan tombol simpan belum terkunci (`:disabled`), sekalian benerin pengecekan `Tanggal Pembelian` yang `disabled` waktu edit aset lama supaya tetap bisa disimpan
+  - [x] memperbaiki modal **Konfirmasi Pengembalian Aset** pada `ModulPeminjamanAdmin.vue` dan `RiwayatPeminjamanView.vue` yang sebelumnya masih bisa klik tombol `Tandai Dikembalikan` walau kolom `Catatan Pengembalian` kosong, sekarang kolom catatan wajib diisi dan tombolnya otomatis terkunci (`:disabled`) kalau masih kosong
+  - [x] membuat komponen popup reusable `FormAsetModal.vue` pakai komponen Ds (DsModal, DsInput, DsCombobox, DsSelect, DsButton) untuk form tambah dan edit aset., menghubungkan tombol Edit Aset (beserta aksi hapus aset) pada `DetailAsetView.vue` ke popup FormAsetModal, menghubungkan tombol + Tambah Aset pada `DaftarAsetView.vue` ke popup FormAsetModal dengan pembaruan daftar aset dan notifikasi sukses otomatis, menghubungkan tombol + Tambah Aset pada `DashboardView.vue` ke popup FormAsetModal agar konsisten tanpa berpindah ke halaman penuh.
+- **Kesulitan:** ---
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W2.T4
+- **Status:** done
+- **Capaian:** memutuskan database/BaaS yang akan digunakan untuk migrasi aplikasi `simaset` dari `localStorage` ke penyimpanan cloud:
+  - [x] memilih **Supabase** (PostgreSQL) sebagai database utama untuk pengembangan SIMASET berikutnya
+  - [x] menuliskan alasan keputusan berdasarkan minat eksplorasi serta kesesuaiannya dengan modul dan alur kerja SIMASET:
+    1. **Minat & Tujuan Pembelajaran:** saya tertarik coba untuk pakai supabase dan mempelajari langsung cara kerja Supabase (PostgreSQL + BaaS) dalam pengembangan aplikasi web modern berbasis Vue.js & Vite, sehingga sekaligus menambah pengalaman baru di luar stack lokal yang biasa dipakai. sebelum nya untuk database saya cuma pakai `MySQL` dan `PHPMyAdmin`, biasanya saya pakai `XAMPP` untuk database. jadi ini menurut saya cukup menarik perhatian saya.
+    2. **Kesesuaian dengan Modul Inti SIMASET:** Data antar-modul di SIMASET saling berkaitan erat—mulai dari **Modul Master Aset**, **Data Karyawan**, **Modul Peminjaman & Pengembalian** (validasi batas maksimal 2 aset aktif per karyawan), hingga **Modul Maintenance/Perbaikan** (sinkronisasi status rusak berat dan jadwal perbaikan). Struktur tabel relasional di Supabase sangat pas untuk menjaga keterhubungan data tersebut tanpa berantakan.
+    3. **Sinkronisasi Multi-Admin Antar Perangkat:** Menggantikan `localStorage` yang hanya tersimpan di satu browser, agar perubahan status aset, riwayat transaksi, maupun notifikasi kerusakan barang yang diinput oleh **Admin Peminjaman** dapat langsung terbaca secara sinkron oleh **Admin Aset**.
+    4. **Dukungan Autentikasi & Pembagian Role:** Mendukung kebutuhan pemisahan hak akses **Admin Aset**, **Admin Peminjaman**, dan **Superadmin** secara terpusat serta memiliki paket gratis yang memadai untuk tahap migrasi dan demo proyek PKL.
+- **Kesulitan:** ---
+<!-- ENTRY END -->

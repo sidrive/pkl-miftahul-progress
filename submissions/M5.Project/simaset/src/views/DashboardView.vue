@@ -14,10 +14,19 @@
         v-if="bisaKelolaAset"
         variant="primary"
         size="medium"
-        @click="router.push('/aset/tambah')"
+        @click="bukaModalTambahAset"
       >
         + Tambah Aset
       </DsButton>
+    </div>
+
+    <!-- Notifikasi Sukses Tambah Aset -->
+    <div
+      v-if="pesanSukses"
+      class="status-pill status-pill--green"
+      style="border-radius:8px; padding:10px 14px;"
+    >
+      {{ pesanSukses }}
     </div>
 
     <!-- Banner Notifikasi Kondisi Barang Rusak yang Belum Ditangani (Khusus Superadmin & Admin Aset) -->
@@ -198,17 +207,24 @@
         </div>
       </DsCard>
     </div>
+
+    <!-- Modal Popup Tambah Aset -->
+    <FormAsetModal
+      v-model="modalTambahAsetTerbuka"
+      @saved="setelahTambahAset"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useFormat } from '../composables/useFormat'
 import { useAuth } from '../composables/useAuth'
 import ModulPeminjamanAdmin from '../components/ModulPeminjamanAdmin.vue'
+import FormAsetModal from '../components/FormAsetModal.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
@@ -220,6 +236,9 @@ const peminjamanStore = usePeminjamanStore()
 const { formatTanggal, warnaStatus } = useFormat()
 const { userAktif, bisaKelolaAset } = useAuth()
 
+const modalTambahAsetTerbuka = ref(false)
+const pesanSukses = ref('')
+
 const isAdminPeminjaman = computed(() => userAktif.value?.role === 'admin_pinjam')
 const tampilNotifKondisiAset = computed(() =>
   ['superadmin', 'admin_aset'].includes(userAktif.value?.role)
@@ -230,6 +249,15 @@ onMounted(() => {
   asetStore.muatAset()
   peminjamanStore.muatPeminjaman()
 })
+
+function bukaModalTambahAset() {
+  pesanSukses.value = ''
+  modalTambahAsetTerbuka.value = true
+}
+
+function setelahTambahAset({ aset: asetBaru }) {
+  pesanSukses.value = `Aset ${asetBaru.nama} (${asetBaru.id}) berhasil ditambahkan ke inventaris.`
+}
 
 // Helper membedakan aset yang sudah diklik "Perbaiki" oleh Admin Aset
 function isSedangDiperbaikiLog(item) {

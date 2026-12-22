@@ -477,7 +477,7 @@
             variant="primary"
             size="medium"
             :disabled="
-              !karyawanTerpilih ||
+              !formPinjamLengkap ||
               Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)
             "
           >
@@ -612,7 +612,7 @@
         <DsSelect
           v-model="formSelesaiPerbaikan.kondisiAkhir"
           label="Kondisi Setelah Perbaikan"
-          :options="opsiKondisi"
+          :options="opsiKondisiSelesaiPerbaikan"
         />
 
         <div class="form-field">
@@ -635,6 +635,14 @@
         </div>
       </form>
     </DsModal>
+
+    <!-- MODAL 5: Edit Aset -->
+    <FormAsetModal
+      v-model="modalEditAsetTerbuka"
+      :asetId="aset ? aset.id : ''"
+      @saved="setelahEditAset"
+      @deleted="setelahHapusAset"
+    />
   </div>
 </template>
 
@@ -652,6 +660,7 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsCombobox from '../components/Ds/DsCombobox.vue'
+import FormAsetModal from '../components/FormAsetModal.vue'
 
 // 1. Inisialisasi router, store, & composables
 const route = useRoute()
@@ -670,6 +679,7 @@ const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const modalMulaiPerbaikanTerbuka = ref(false)
 const modalSelesaiPerbaikanTerbuka = ref(false)
+const modalEditAsetTerbuka = ref(false)
 
 onMounted(() => {
   setTimeout(() => {
@@ -731,11 +741,15 @@ function isSedangDiperbaikiLog(item) {
 
 function tipeCatatanKembali(item) {
   const kondisi = String(item?.kondisiKembali || '').toLowerCase()
+  if (kondisi === 'rusak berat') return 'danger'
+  if (kondisi === 'rusak ringan') return 'warning'
+  if (kondisi === 'baik' || kondisi === 'sangat baik') return 'kembali'
+
   const catatan = ambilCatatanKembali(item).toLowerCase()
-  if (kondisi === 'rusak berat' || /rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
+  if (/rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
     return 'danger'
   }
-  if (kondisi === 'rusak ringan' || /rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
+  if (/rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
     return 'warning'
   }
   return 'kembali'
@@ -771,7 +785,16 @@ function kembaliKeHalamanAsal() {
 
 function bukaEditAset() {
   if (!aset.value) return
-  router.push(`/aset/${aset.value.id}/edit`)
+  pesanSukses.value = ''
+  modalEditAsetTerbuka.value = true
+}
+
+function setelahEditAset({ aset: asetTerbaru }) {
+  pesanSukses.value = `Data aset ${asetTerbaru.nama} (${asetTerbaru.id}) berhasil diperbarui.`
+}
+
+function setelahHapusAset() {
+  router.push('/aset')
 }
 
 // 4. Opsi Select & DsCombobox Dua Arah (Divisi <-> Karyawan)
@@ -785,6 +808,12 @@ const opsiKondisi = [
 const opsiKondisiRusak = [
   { value: 'Rusak Ringan', label: 'Rusak Ringan' },
   { value: 'Rusak Berat', label: 'Rusak Berat' }
+]
+
+const opsiKondisiSelesaiPerbaikan = [
+  { value: 'Sangat Baik', label: 'Sangat Baik' },
+  { value: 'Baik', label: 'Baik' },
+  { value: 'Rusak Ringan', label: 'Rusak Ringan' }
 ]
 
 const formPinjam = reactive({
@@ -830,6 +859,16 @@ const kuotaPeminjamTerpilih = computed(() => {
   )
 })
 
+const formPinjamLengkap = computed(() =>
+  Boolean(
+    karyawanTerpilih.value &&
+    String(formPinjam.divisi || '').trim() &&
+    formPinjam.tglPinjam &&
+    formPinjam.estimasiKembali &&
+    formPinjam.keperluan.trim()
+  )
+)
+
 watch(
   () => formPinjam.kodeKaryawan,
   (kodeBaru) => {
@@ -872,8 +911,20 @@ function simpanPeminjaman() {
     errorModal.value = 'Silakan pilih karyawan peminjam terlebih dahulu.'
     return
   }
-  if (formPinjam.estimasiKembali && formPinjam.estimasiKembali < formPinjam.tglPinjam) {
+  if (!String(formPinjam.divisi || '').trim()) {
+    errorModal.value = 'Divisi / Departemen wajib diisi.'
+    return
+  }
+  if (!formPinjam.estimasiKembali) {
+    errorModal.value = 'Tanggal estimasi kembali wajib diisi.'
+    return
+  }
+  if (formPinjam.estimasiKembali < formPinjam.tglPinjam) {
     errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    return
+  }
+  if (!formPinjam.keperluan.trim()) {
+    errorModal.value = 'Keperluan pinjam wajib diisi.'
     return
   }
 
