@@ -1607,7 +1607,7 @@
           {
             "id": "M6.W2.T4",
             "text": "**[Wajib Refleksi]** Putuskan sendiri 1 database/BaaS yang akan dipakai buat migrasi SIMASET berdasarkan riset `T3` — tulis alasan konkret di log (gak cuma \"paling gampang\", kaitkan ke kebutuhan nyata SIMASET). **Ini keputusan Gazi sendiri, gak perlu approval mentor dulu** — cocok dikerjakan di hari ringan (24 Des) karena fokusnya nulis & mikir, bukan coding berat. Setup teknis & migrasi pilot baru mulai minggu berikutnya.",
-            "done": false
+            "done": true
           }
         ]
       },
