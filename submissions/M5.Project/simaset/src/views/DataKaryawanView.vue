@@ -146,7 +146,7 @@
             v-model="form.kode"
             label="Kode Karyawan"
             placeholder="KRY-08"
-            :disabled="modeEdit"
+            disabled
           />
           <DsInput
             v-model="form.email"
@@ -226,7 +226,7 @@
 
         <div class="form-actions">
           <DsButton type="button" variant="secondary" size="medium" @click="modalTerbuka = false">Batal</DsButton>
-          <DsButton type="submit" variant="primary" size="medium">Simpan Data</DsButton>
+          <DsButton type="submit" variant="primary" size="medium" :disabled="!formLengkap">Simpan Data</DsButton>
         </div>
       </form>
     </DsModal>
@@ -390,6 +390,20 @@ const form = reactive({
   alamat: '',
   email: '',
   password: '123456'
+})
+
+// Validasi kelengkapan form agar tombol Simpan Data aktif hanya saat seluruh kolom wajib valid
+const formLengkap = computed(() => {
+  const namaOk = Boolean(String(form.nama || '').trim())
+  const kodeOk = Boolean(String(form.kode || '').trim())
+  const emailBersih = String(form.email || '').trim()
+  const emailOk = Boolean(emailBersih) && emailBersih.includes('@')
+  const divisiOk = Boolean(String(form.divisi || '').trim())
+  const alamatOk = Boolean(String(form.alamat || '').trim())
+  const sandiBaruTrim = String(passwordBaru.value || '').trim()
+  const sandiOk = !modeEdit.value || !sandiBaruTrim || sandiBaruTrim.length >= 6
+
+  return namaOk && kodeOk && emailOk && divisiOk && alamatOk && sandiOk
 })
 
 // Helper merapikan teks & mencegah duplikat beda huruf besar/kecil pada divisi
@@ -561,10 +575,6 @@ function simpanKaryawan() {
     errorModal.value = 'Nama lengkap karyawan wajib diisi.'
     return
   }
-  if (!form.kode.trim()) {
-    errorModal.value = 'Kode karyawan wajib diisi.'
-    return
-  }
   if (!form.email.trim() || !form.email.includes('@')) {
     errorModal.value = 'Alamat email akun wajib diisi dengan format yang benar.'
     return
@@ -580,14 +590,14 @@ function simpanKaryawan() {
     return
   }
 
-  // Jaga agar kode & role yang dikunci tidak berubah saat mode Edit
+  // Jaga agar kode karyawan selalu otomatis & tidak bisa dimanipulasi manual
   if (modeEdit.value) {
     form.kode = kodeAsliEdit.value
     if (kunciDropdownRole.value) {
       form.role = roleAsliEdit.value
     }
   } else {
-    form.kode = form.kode.trim().toUpperCase()
+    form.kode = buatKodeOtomatis()
     if (roleAktif.value !== 'superadmin' && String(form.role).toLowerCase() === 'superadmin') {
       form.role = 'staff'
     }

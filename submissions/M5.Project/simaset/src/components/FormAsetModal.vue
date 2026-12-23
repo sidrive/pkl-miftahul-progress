@@ -106,6 +106,7 @@
             v-model="form.kondisi"
             label="Kondisi Fisik"
             :options="opsiKondisi"
+            :disabled="dalamPerbaikan"
           />
         </div>
 
@@ -115,12 +116,18 @@
             v-model="form.status"
             label="Status Ketersediaan Aset"
             :options="opsiStatus"
-            :disabled="sedangDipinjam"
+            :disabled="sedangDipinjam || dalamPerbaikan"
           />
           <p v-if="sedangDipinjam" class="status-lock-hint">
             Status terkunci karena aset sedang dipinjam. Gunakan tombol
-            <strong>Kembalikan Aset</strong> agar tanggal pengembalian tercatat
-            otomatis.
+            <strong>Tandai Dikembalikan</strong> agar tanggal pengembalian
+            tercatat otomatis.
+          </p>
+          <p v-else-if="dalamPerbaikan" class="status-lock-hint">
+            Kondisi fisik dan status terkunci karena aset sedang dalam siklus
+            perbaikan (Maintenance). Gunakan tombol <strong>Perbaiki</strong>
+            atau <strong>Selesai Perbaikan</strong> di halaman Detail Aset
+            agar riwayat perbaikan tercatat lengkap.
           </p>
           <p v-else-if="kondisiBaikSangatBaik" class="status-info-hint">
             Kondisi fisik <strong>{{ form.kondisi }}</strong> otomatis
@@ -246,6 +253,7 @@ const peminjamanStore = usePeminjamanStore()
 const isEdit = computed(() => Boolean(String(props.asetId || '').trim()))
 const asetDitemukan = ref(true)
 const statusAwal = ref('Tersedia')
+const kondisiAwal = ref('Baik')
 const namaAwal = ref('')
 const pesanError = ref('')
 const modalHapusTerbuka = ref(false)
@@ -253,6 +261,10 @@ const hariIni = ambilTanggalHariIniLokal()
 
 const sedangDipinjam = computed(
   () => isEdit.value && statusAwal.value === 'Dipinjam'
+)
+
+const dalamPerbaikan = computed(
+  () => isEdit.value && statusAwal.value === 'Perbaikan'
 )
 
 const form = reactive({
@@ -398,7 +410,7 @@ const opsiStatus = computed(() => [
 watch(
   () => form.kondisi,
   (kondisiBaru) => {
-    if (sedangDipinjam.value) return
+    if (sedangDipinjam.value || dalamPerbaikan.value) return
     if (
       ['Sangat Baik', 'Baik'].includes(kondisiBaru) &&
       form.status === 'Perbaikan'
@@ -425,11 +437,13 @@ function muatForm() {
     }
     asetDitemukan.value = true
     statusAwal.value = dataLama.status
+    kondisiAwal.value = dataLama.kondisi
     namaAwal.value = dataLama.nama
     Object.assign(form, { ...dataLama })
   } else {
     asetDitemukan.value = true
     statusAwal.value = 'Tersedia'
+    kondisiAwal.value = 'Baik'
     namaAwal.value = ''
     Object.assign(form, {
       id: asetStore.buatIdOtomatis(),
@@ -551,6 +565,9 @@ function simpanForm() {
 
   if (sedangDipinjam.value) {
     form.status = 'Dipinjam'
+  } else if (dalamPerbaikan.value) {
+    form.kondisi = kondisiAwal.value
+    form.status = 'Perbaikan'
   } else if (kondisiBaikSangatBaik.value && form.status === 'Perbaikan') {
     form.status = 'Tersedia'
   } else if (form.kondisi === 'Rusak Berat' && form.status === 'Tersedia') {

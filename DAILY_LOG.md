@@ -3643,3 +3643,31 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
     4. **Dukungan Autentikasi & Pembagian Role:** Mendukung kebutuhan pemisahan hak akses **Admin Aset**, **Admin Peminjaman**, dan **Superadmin** secara terpusat serta memiliki paket gratis yang memadai untuk tahap migrasi dan demo proyek PKL.
 - **Kesulitan:** ---
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-23
+
+<!-- ENTRY START -->
+
+### Task: M6.W2.T1.2
+- **Status:** done
+- **Capaian:** saya melakukan polish dan memastikan lagi aplikasi `simaset` ini berjalan dengan baik dan tidak ada bug:
+  - [x] memeriksa form edit karyawan dimana saya edit karyawan yang lagi minjam barang, dan edit namanya dll, hasilnya sinkron ke riwayat aset.
+  - [x] mengunci dropdown Kondisi Fisik dan Status Ketersediaan Aset pada `FormAsetModal.vue` waktu aset berstatus Perbaikan (Maintenance) agar siklus perbaikan tetap melalui tombol Perbaiki dan Selesai Perbaikan di halaman Detail Aset.
+  - [x] mengunci kolom Kode Karyawan (disabled) pada mode Tambah Karyawan di `DataKaryawanView.vue` biar penomoran ID selalu dibuat otomatis secara berurutan oleh sistem tanpa dapat diubah manual.
+  - [x] menambahkan validasi kelengkapan form (formLengkap) pada modal Tambah & Edit Karyawan di `DataKaryawanView.vue` untuk ngunci tombol Simpan Data (:disabled) selama kolom wajib belum terisi dengan benar.
+- **Kesulitan:** ---
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-24
+
+<!-- Cuti natal bersama -->
+
+---
+
+## 2026-12-25
+
+<!-- Libur Hari Raya Natal -->
