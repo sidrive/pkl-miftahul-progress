@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-28",
+    "task": "M6.W3.T1.1",
+    "status": "done",
+    "capaian": "melakukan polish aplikasi lagi, jadi saya menambahkan sistem notifikasi perbaikan (*maintenance*) yang melewati batas estimasi selesai beserta fitur perpanjangan durasi perbaikan khusus untuk **Admin Aset** dan **Superadmin** (serupa dengan peringatan keterlambatan peminjaman pada Admin Peminjaman):",
+    "kesulitan": "---"
+  },
+  {
+    "date": "2026-12-28",
+    "task": "M6.W3.T1",
+    "status": "done",
+    "capaian": "melanjutkan hasil keputusan di `M6.W2.T4` dengan mulai melakukan setup awal koneksi database **Supabase** ke project `simaset` secara terpisah dulu biar gak mengganggu fitur `localStorage` yang udah jalan:",
+    "kesulitan": "di awal sempat bingung cara kerja pembuatan file `.env` dan pengaturan akses API tabel (`Data API access`) di dashboard Supabase."
+  },
+  {
     "date": "2026-12-23",
     "task": "M6.W2.T1.2",
     "status": "done",

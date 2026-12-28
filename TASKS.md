@@ -587,7 +587,7 @@
 
 ### Minggu 3
 
-- [ ] <!-- id: M6.W3.T1 --> Implementasi awal project pribadi (fitur inti #1)
+- [x] <!-- id: M6.W3.T1 --> Implementasi awal project pribadi (fitur inti #1)
 
 ### Minggu 4
 
