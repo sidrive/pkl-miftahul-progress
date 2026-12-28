@@ -111,7 +111,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     muatPeminjaman()
   }
 
-  // 3. Getters ringkasan transaksi
+  // 3. Getters ringkasan transaksi & perbaikan lewat estimasi
   const totalTransaksi = computed(() => daftarPeminjaman.value.length)
   const jumlahSedangDipinjam = computed(
     () => daftarPeminjaman.value.filter((p) => p.status === 'Dipinjamkan').length
@@ -119,6 +119,17 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
   const jumlahDikembalikan = computed(
     () => daftarPeminjaman.value.filter((p) => p.status === 'Dikembalikan').length
   )
+  const maintenanceTerlambat = computed(() => {
+    const hariIni = ambilTanggalHariIniLokal()
+    return daftarPeminjaman.value.filter(
+      (p) =>
+        (p.status === 'Maintenance' || p.isMaintenance) &&
+        !p.tglKembali &&
+        p.estimasiKembali &&
+        p.estimasiKembali !== '-' &&
+        String(p.estimasiKembali).trim() < hariIni
+    )
+  })
 
   // 4. Helper riwayat per aset, peminjaman/maintenance aktif per aset, & riwayat per karyawan
   function riwayatPerAset(kodeAset) {
@@ -471,7 +482,64 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return { sukses: true }
   }
 
-  // 8. Action Selesai Perbaikan Aset (cocokkan kode DAN nama aset agar tidak menimpa log lama)
+  // 8. Action Perpanjang Durasi Perbaikan Aset
+  function perpanjangPerbaikanAset(payload) {
+    asetStore.muatAset()
+    const asetTarget = asetStore.ambilAsetById(payload.kodeAset)
+
+    if (!asetTarget) {
+      return { sukses: false, pesan: 'Data aset tidak ditemukan.' }
+    }
+    if (asetTarget.status !== 'Perbaikan') {
+      return { sukses: false, pesan: 'Aset tidak sedang dalam status perbaikan.' }
+    }
+
+    const estimasiBaru = String(payload.estimasiBaru || '').trim()
+    const catatanTambahan = String(payload.catatan || '').trim()
+    const hariIni = ambilTanggalHariIniLokal()
+
+    if (!estimasiBaru) {
+      return { sukses: false, pesan: 'Tanggal estimasi selesai baru wajib diisi.' }
+    }
+    if (estimasiBaru < hariIni) {
+      return { sukses: false, pesan: 'Tanggal estimasi selesai baru tidak boleh lebih awal dari hari ini.' }
+    }
+
+    const targetKode = normalisasiTeks(asetTarget.id)
+    const targetNama = normalisasiTeks(asetTarget.nama)
+    const indexLogAktif = daftarPeminjaman.value.findIndex(
+      (p) =>
+        normalisasiTeks(p.kodeAset) === targetKode &&
+        normalisasiTeks(p.namaAset) === targetNama &&
+        (p.status === 'Maintenance' || p.isMaintenance) &&
+        !p.tglKembali
+    )
+
+    if (indexLogAktif === -1) {
+      return { sukses: false, pesan: 'Data jadwal perbaikan aktif tidak ditemukan.' }
+    }
+
+    const logLama = daftarPeminjaman.value[indexLogAktif]
+    const keperluanTerbaru = catatanTambahan
+      ? `${logLama.keperluan ? `${logLama.keperluan} • ` : ''}Perpanjangan (${hariIni}): ${catatanTambahan}`
+      : logLama.keperluan
+
+    daftarPeminjaman.value[indexLogAktif] = {
+      ...logLama,
+      namaPeminjam: 'Admin Aset',
+      divisi: 'Perbaikan Inventaris',
+      estimasiKembali: estimasiBaru,
+      keperluan: keperluanTerbaru,
+      isMaintenance: true,
+      status: 'Maintenance'
+    }
+
+    simpanKeStorage()
+
+    return { sukses: true, estimasiBaru }
+  }
+
+  // 9. Action Selesai Perbaikan Aset (cocokkan kode DAN nama aset agar tidak menimpa log lama)
   function selesaiPerbaikanAset(kodeAset, catatanSelesai = '', kondisiTerbaru = 'Baik') {
     asetStore.muatAset()
     const asetTarget = asetStore.ambilAsetById(kodeAset)
@@ -551,6 +619,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     totalTransaksi,
     jumlahSedangDipinjam,
     jumlahDikembalikan,
+    maintenanceTerlambat,
     muatPeminjaman,
     riwayatPerAset,
     peminjamanAktifByAset,
@@ -563,6 +632,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     catatPeminjaman,
     kembalikanAset,
     mulaiPerbaikanAset,
+    perpanjangPerbaikanAset,
     selesaiPerbaikanAset
   }
 })

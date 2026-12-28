@@ -43,16 +43,16 @@
         >
           <span>Daftar Aset</span>
           <span
-            v-if="tampilNotifKondisiAset && jumlahNotifKondisiBelumDitangani > 0"
+            v-if="tampilNotifKondisiAset && jumlahBadgeAsetSidebar > 0"
             :class="[
               'sidebar-notif-badge',
-              adaMaintenanceBelumDitangani
+              adaBadgeBahayaAsetSidebar
                 ? 'sidebar-notif-badge--danger'
                 : 'sidebar-notif-badge--warning'
             ]"
-            :title="`${jumlahNotifKondisiBelumDitangani} aset perlu perhatian`"
+            :title="`${jumlahBadgeAsetSidebar} aset perlu perhatian`"
           >
-            {{ jumlahNotifKondisiBelumDitangani }}
+            {{ jumlahBadgeAsetSidebar }}
           </span>
         </router-link>
         <router-link
@@ -197,7 +197,27 @@
                   </div>
                 </button>
 
-                <!-- Item 2: Kondisi Aset Rusak yang Belum Ditangani Admin Aset -->
+                <!-- Item 2: Perbaikan / Maintenance Melewati Estimasi Selesai -->
+                <button
+                  v-for="mnt in notifMaintenanceTerlambatTampil"
+                  :key="`mnt-late-${mnt.id}`"
+                  type="button"
+                  class="notif-item"
+                  @click="bukaAsetBermasalah(mnt.kodeAset)"
+                >
+                  <div class="notif-item-top">
+                    <span class="notif-item-code">{{ mnt.kodeAset }}</span>
+                    <span class="notif-item-pill notif-item-pill--danger">
+                      • Perbaikan Lewat Estimasi
+                    </span>
+                  </div>
+                  <div class="notif-item-name">{{ mnt.namaAset }}</div>
+                  <div class="notif-item-meta">
+                    Estimasi Selesai: {{ formatTanggal(mnt.estimasiKembali) }}{{ mnt.keperluan ? ` • ${mnt.keperluan}` : '' }}
+                  </div>
+                </button>
+
+                <!-- Item 3: Kondisi Aset Rusak yang Belum Ditangani Admin Aset -->
                 <button
                   v-for="item in notifKondisiTampil"
                   :key="`cond-${item.id}`"
@@ -350,7 +370,7 @@ function isAsetSudahDitangani(asetItem) {
   return log?.namaPeminjam !== 'Admin Peminjaman'
 }
 
-// 4. Filter notifikasi keterlambatan & kondisi aset yang belum ditangani Admin Aset
+// 4. Filter notifikasi keterlambatan pinjam, perbaikan lewat estimasi, & kondisi aset
 const peminjamanTerlambat = computed(() => {
   const hariIni = ambilTanggalHariIniLokal()
   return peminjamanStore.daftarPeminjaman.filter(
@@ -379,14 +399,25 @@ const notifTerlambatTampil = computed(() => {
   return []
 })
 
+const notifMaintenanceTerlambatTampil = computed(() => {
+  if (tampilNotifKondisiAset.value) {
+    return peminjamanStore.maintenanceTerlambat
+  }
+  return []
+})
+
 const asetKondisiBelumDitangani = computed(() =>
   asetStore.asetBermasalah.filter((item) => !isAsetSudahDitangani(item))
 )
 
-const jumlahNotifKondisiBelumDitangani = computed(() => asetKondisiBelumDitangani.value.length)
+const jumlahBadgeAsetSidebar = computed(
+  () => asetKondisiBelumDitangani.value.length + notifMaintenanceTerlambatTampil.value.length
+)
 
-const adaMaintenanceBelumDitangani = computed(() =>
-  asetKondisiBelumDitangani.value.some((item) => item.status === 'Perbaikan')
+const adaBadgeBahayaAsetSidebar = computed(
+  () =>
+    notifMaintenanceTerlambatTampil.value.length > 0 ||
+    asetKondisiBelumDitangani.value.some((item) => item.status === 'Perbaikan')
 )
 
 const notifKondisiTampil = computed(() => {
@@ -397,12 +428,16 @@ const notifKondisiTampil = computed(() => {
 })
 
 const totalNotifTopbar = computed(
-  () => notifTerlambatTampil.value.length + notifKondisiTampil.value.length
+  () =>
+    notifTerlambatTampil.value.length +
+    notifMaintenanceTerlambatTampil.value.length +
+    notifKondisiTampil.value.length
 )
 
 const adaNotifBahayaTopbar = computed(
   () =>
     notifTerlambatTampil.value.length > 0 ||
+    notifMaintenanceTerlambatTampil.value.length > 0 ||
     notifKondisiTampil.value.some((item) => item.levelNotif === 'danger')
 )
 
@@ -412,7 +447,7 @@ const judulDropdownNotif = computed(() => {
   if (userLogin.value.role === 'staff') return 'Notifikasi Peminjaman Saya'
   if (userLogin.value.role === 'admin_karyawan') return 'Notifikasi Kepegawaian'
   if (userLogin.value.role === 'superadmin') return 'Notifikasi Sistem & Aset'
-  return 'Notifikasi Kondisi Aset'
+  return 'Notifikasi Aset & Maintenance'
 })
 
 const pesanKosongNotif = computed(() => {
@@ -425,7 +460,7 @@ const pesanKosongNotif = computed(() => {
   if (userLogin.value.role === 'admin_karyawan') {
     return 'Tidak ada notifikasi baru saat ini.'
   }
-  return 'Semua aset dalam kondisi baik atau sedang dalam proses perbaikan.'
+  return 'Semua aset dalam kondisi baik dan tidak ada perbaikan yang melewati estimasi.'
 })
 
 const tooltipNotifTopbar = computed(() => {
@@ -463,6 +498,11 @@ function lihatSemuaNotif() {
     router.push({
       path: '/aset',
       query: { status: 'PerluTindakLanjut' }
+    })
+  } else if (notifMaintenanceTerlambatTampil.value.length > 0) {
+    router.push({
+      path: '/aset',
+      query: { status: 'Perbaikan' }
     })
   } else {
     router.push('/riwayat')

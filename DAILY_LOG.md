@@ -3671,3 +3671,36 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 ## 2026-12-25
 
 <!-- Libur Hari Raya Natal -->
+
+---
+
+## 2026-12-28 // Minggu 4
+
+<!-- Pengerjaan task bulan 6 minggu 3 disini -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T1 (ID sementara, nunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** melanjutkan hasil keputusan di `M6.W2.T4` dengan mulai melakukan setup awal koneksi database **Supabase** ke project `simaset` secara terpisah dulu biar gak mengganggu fitur `localStorage` yang udah jalan:
+  - [x] membuat organization baru (`GZ_123`, paket Free) dan project database baru (`SIMASET_app Project`) di dashboard Supabase
+  - [x] meng-install library resmi `@supabase/supabase-js` di dalam folder project `submissions/M5.Project/simaset`
+  - [x] membuat file `.env` untuk menyimpan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY`, serta menambahkan `.env` ke dalam `.gitignore` agar kredensial gak ikut ter-push ke GitHub
+  - [x] membuat file jembatan koneksi `src/lib/supabase.js` pakai `createClient` dari `@supabase/supabase-js`
+  - [x] membuat tabel uji coba `tes_koneksi` (kolom `id`, `created_at`, `pesan`) di Supabase Table Editor dan mengaktifkan `Data API access`
+  - [x] membuat halaman tes polos `src/views/TesSupabaseView.vue` beserta rute sementara `/tes-supabase` di `src/router/index.js` untuk menguji operasi kirim (`insert`) dan baca (`select`) data
+  - [x] **Skenario yang diuji:** mengirim pesan `"Tes Pertama kali Supabase SIMASET"` dari form `/tes-supabase`, memverifikasi data masuk dan tampil kembali di daftar (`#1 - Tes Pertama kali Supabase SIMASET`), serta memastikan tombol kirim terkunci saat proses berjalan dan input kosong gak terkirim
+- **Kesulitan:** di awal sempat bingung cara kerja pembuatan file `.env` dan pengaturan akses API tabel (`Data API access`) di dashboard Supabase.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T1.1 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** melakukan polish aplikasi lagi, jadi saya menambahkan sistem notifikasi perbaikan (*maintenance*) yang melewati batas estimasi selesai beserta fitur perpanjangan durasi perbaikan khusus untuk **Admin Aset** dan **Superadmin** (serupa dengan peringatan keterlambatan peminjaman pada Admin Peminjaman):
+  - [x] menambahkan getter `maintenanceTerlambat` dan action `perpanjangPerbaikanAset` di `src/stores/peminjamanStore.js` untuk mendeteksi perbaikan yang melewati tanggal estimasi serta memperbarui tanggal estimasi baru beserta catatan alasannya tanpa menghapus keluhan awal
+  - [x] memperbarui `src/layouts/AppLayout.vue` biar perbaikan yang melewati estimasi muncul di lonceng notifikasi Topbar (`• Perbaikan Lewat Estimasi`) dan badge merah menu **Daftar Aset** pada Sidebar tanpa duplikasi notifikasi
+  - [x] menambahkan banner peringatan merah di `src/views/DashboardView.vue` untuk menampilkan daftar perbaikan aset yang melewati estimasi beserta tombol pintasan `Tindak Lanjuti ->`
+  - [x] memperbarui `src/views/DetailAsetView.vue` dengan indikator peringatan `(Melewati Estimasi)` pada banner status & tabel riwayat, serta menambahkan tombol dan modal **Perpanjang Durasi** di samping tombol **Selesai Perbaikan**
+- **Kesulitan:** ---
+<!-- ENTRY END -->

@@ -29,6 +29,35 @@
       {{ pesanSukses }}
     </div>
 
+    <!-- Banner Perbaikan / Maintenance Melewati Estimasi Selesai (Khusus Superadmin & Admin Aset) -->
+    <div
+      v-if="tampilNotifKondisiAset && peminjamanStore.maintenanceTerlambat.length > 0"
+      class="kondisi-banner kondisi-banner--danger"
+    >
+      <div class="kondisi-banner-left">
+        <div class="kondisi-banner-icon">!</div>
+        <div>
+          <div class="kondisi-banner-title">
+            Perhatian: {{ peminjamanStore.maintenanceTerlambat.length }} Perbaikan Aset Melewati Estimasi Selesai
+          </div>
+          <div class="kondisi-banner-desc">
+            <span>Segera selesaikan perbaikan atau perpanjang durasi estimasi</span>
+            <span v-if="daftarMaintenanceTerlambatTeks">
+              — <strong>{{ daftarMaintenanceTerlambatTeks }}</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="kondisi-banner-btn"
+        @click="cekPerbaikanTerlambat"
+      >
+        Tindak Lanjuti -&gt;
+      </button>
+    </div>
+
     <!-- Banner Notifikasi Kondisi Barang Rusak yang Belum Ditangani (Khusus Superadmin & Admin Aset) -->
     <div
       v-if="tampilNotifKondisiAset && asetPerluTindakLanjut.length > 0"
@@ -273,6 +302,26 @@ function isAsetSudahDitangani(asetItem) {
       !p.tglKembali
   )
   return log?.namaPeminjam !== 'Admin Peminjaman'
+}
+
+const daftarMaintenanceTerlambatTeks = computed(() => {
+  const daftar = peminjamanStore.maintenanceTerlambat
+  if (daftar.length === 0) return ''
+  const tampil = daftar.slice(0, 3).map((item) => `${item.namaAset} (${item.kodeAset})`)
+  const sisa = daftar.length - tampil.length
+  return sisa > 0 ? `${tampil.join(', ')}, +${sisa} lainnya` : tampil.join(', ')
+})
+
+function cekPerbaikanTerlambat() {
+  const daftar = peminjamanStore.maintenanceTerlambat
+  if (daftar.length === 1) {
+    router.push(`/aset/${daftar[0].kodeAset}`)
+    return
+  }
+  router.push({
+    path: '/aset',
+    query: { status: 'Perbaikan' }
+  })
 }
 
 const asetMaintenanceBelumDitangani = computed(() =>

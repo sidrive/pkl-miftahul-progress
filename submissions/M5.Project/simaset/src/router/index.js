@@ -7,6 +7,7 @@ import FormAsetView from '../views/FormAsetView.vue'
 import RiwayatPeminjamanView from '../views/RiwayatPeminjamanView.vue'
 import DataKaryawanView from '../views/DataKaryawanView.vue'
 import ProfilKaryawanView from '../views/ProfilKaryawanView.vue'
+import TesSupabaseView from '../views/TesSupabaseView.vue'
 
 // Daftar seluruh role aktif untuk halaman yang boleh diakses bersama
 const SEMUA_ROLE = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin_karyawan', 'admin', 'staff']
@@ -16,6 +17,12 @@ const routes = [
     path: '/login',
     name: 'login',
     component: LoginView,
+    meta: { bebasAkses: true }
+  },
+  {
+    path: '/tes-supabase',
+    name: 'tes-supabase',
+    component: TesSupabaseView,
     meta: { bebasAkses: true }
   },
   {

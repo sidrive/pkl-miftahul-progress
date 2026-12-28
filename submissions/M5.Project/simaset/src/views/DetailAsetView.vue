@@ -65,6 +65,14 @@
         </DsButton>
         <DsButton
           v-if="bisaKelolaAset && sedangDiperbaikiAdminAset"
+          variant="secondary"
+          size="medium"
+          @click="bukaModalPerpanjangPerbaikan"
+        >
+          Perpanjang Durasi
+        </DsButton>
+        <DsButton
+          v-if="bisaKelolaAset && sedangDiperbaikiAdminAset"
           variant="success"
           size="medium"
           @click="bukaModalSelesaiPerbaikan"
@@ -155,7 +163,9 @@
         v-else-if="aset.status === 'Perbaikan'"
         :class="[
           'active-banner',
-          menungguJadwalPerbaikan ? 'active-banner--danger' : 'active-banner--info'
+          menungguJadwalPerbaikan || isMaintenanceTerlambat
+            ? 'active-banner--danger'
+            : 'active-banner--info'
         ]"
       >
         <div>
@@ -163,7 +173,9 @@
             {{
               menungguJadwalPerbaikan
                 ? 'Aset Rusak Berat — Menunggu Dijadwalkan Perbaikan oleh Admin Aset'
-                : 'Aset Sedang Diperbaiki oleh Admin Aset'
+                : isMaintenanceTerlambat
+                  ? 'Perbaikan Aset Melewati Estimasi Selesai'
+                  : 'Aset Sedang Diperbaiki oleh Admin Aset'
             }}
           </div>
           <div class="active-banner-sub">
@@ -171,10 +183,14 @@
               {{ menungguJadwalPerbaikan ? 'Dilaporkan:' : 'Mulai Perbaikan:' }}
               <strong>{{ formatTanggalWaktu(maintenanceAktif.tglPinjam, maintenanceAktif.jamPinjam) }}</strong>
               <template v-if="punyaEstimasiKembali(maintenanceAktif)">
-                • Estimasi Selesai: <strong>{{ formatTanggal(maintenanceAktif.estimasiKembali) }}</strong>
+                • Estimasi Selesai:
+                <strong>
+                  {{ formatTanggal(maintenanceAktif.estimasiKembali) }}
+                  {{ isMaintenanceTerlambat ? '(Melewati Estimasi)' : '' }}
+                </strong>
               </template>
               <template v-if="maintenanceAktif.keperluan">
-                • Keluhan: {{ maintenanceAktif.keperluan }}
+                • Rincian: {{ maintenanceAktif.keperluan }}
               </template>
             </template>
             <template v-else>
@@ -182,22 +198,33 @@
             </template>
           </div>
         </div>
-        <DsButton
-          v-if="bisaKelolaAset && menungguJadwalPerbaikan"
-          variant="primary"
-          size="small"
-          @click="bukaModalMulaiPerbaikan"
-        >
-          Perbaiki
-        </DsButton>
-        <DsButton
-          v-else-if="bisaKelolaAset"
-          variant="success"
-          size="small"
-          @click="bukaModalSelesaiPerbaikan"
-        >
-          Selesai Perbaikan
-        </DsButton>
+
+        <div v-if="bisaKelolaAset" class="banner-actions-group">
+          <DsButton
+            v-if="menungguJadwalPerbaikan"
+            variant="primary"
+            size="small"
+            @click="bukaModalMulaiPerbaikan"
+          >
+            Perbaiki
+          </DsButton>
+          <template v-else>
+            <DsButton
+              variant="secondary"
+              size="small"
+              @click="bukaModalPerpanjangPerbaikan"
+            >
+              Perpanjang Durasi
+            </DsButton>
+            <DsButton
+              variant="success"
+              size="small"
+              @click="bukaModalSelesaiPerbaikan"
+            >
+              Selesai Perbaikan
+            </DsButton>
+          </template>
+        </div>
       </div>
 
       <!-- Kartu Informasi & Spesifikasi Aset -->
@@ -343,10 +370,10 @@
                     <span
                       :class="[
                         'estimasi-table-badge',
-                        isSedangDiperbaikiLog(item)
-                          ? 'estimasi-table-badge--info'
-                          : isTransaksiTerlambat(item)
-                            ? 'estimasi-table-badge--late'
+                        isTransaksiTerlambat(item) || isLogMaintenanceTerlambat(item)
+                          ? 'estimasi-table-badge--late'
+                          : isSedangDiperbaikiLog(item)
+                            ? 'estimasi-table-badge--info'
                             : ''
                       ]"
                     >
@@ -591,7 +618,72 @@
       </form>
     </DsModal>
 
-    <!-- MODAL 4: Selesai Perbaikan / Maintenance -->
+    <!-- MODAL 4: Perpanjang Durasi Perbaikan / Maintenance -->
+    <DsModal
+      v-model="modalPerpanjangPerbaikanTerbuka"
+      title="Perpanjang Durasi Perbaikan"
+      subtitle="Perbarui tanggal estimasi selesai dan catat alasan penambahan waktu perbaikan"
+    >
+      <form v-if="aset && maintenanceAktif" class="form-stack" @submit.prevent="simpanPerpanjangPerbaikan">
+        <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
+
+        <div class="ringkasan-pinjam-box">
+          <div><strong>Aset:</strong> {{ aset.nama }} ({{ aset.id }})</div>
+          <div>
+            <strong>Mulai Perbaikan:</strong>
+            {{ formatTanggalWaktu(maintenanceAktif.tglPinjam, maintenanceAktif.jamPinjam) }}
+          </div>
+          <div v-if="punyaEstimasiKembali(maintenanceAktif)">
+            <strong>Estimasi Sebelumnya:</strong>
+            <span :style="isMaintenanceTerlambat ? 'color:#b91c1c; font-weight:700;' : ''">
+              {{ formatTanggal(maintenanceAktif.estimasiKembali) }}
+              {{ isMaintenanceTerlambat ? '(Melewati Estimasi)' : '' }}
+            </span>
+          </div>
+          <div v-if="maintenanceAktif.keperluan">
+            <strong>Rincian Saat Ini:</strong> {{ maintenanceAktif.keperluan }}
+          </div>
+        </div>
+
+        <DsInput
+          v-model="formPerpanjangPerbaikan.estimasiBaru"
+          label="Estimasi Selesai Baru"
+          type="date"
+          :min="ambilTanggalHariIniLokal()"
+        />
+
+        <div class="form-field">
+          <label class="form-label">Alasan Perpanjangan Durasi</label>
+          <textarea
+            v-model="formPerpanjangPerbaikan.catatan"
+            rows="3"
+            class="form-textarea"
+            placeholder="Contoh: Menunggu kedatangan suku cadang dari vendor hingga pekan depan..."
+          ></textarea>
+        </div>
+
+        <div class="form-actions">
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="medium"
+            @click="modalPerpanjangPerbaikanTerbuka = false"
+          >
+            Batal
+          </DsButton>
+          <DsButton
+            type="submit"
+            variant="primary"
+            size="medium"
+            :disabled="!formPerpanjangPerbaikan.estimasiBaru || !formPerpanjangPerbaikan.catatan.trim()"
+          >
+            Simpan Perpanjangan
+          </DsButton>
+        </div>
+      </form>
+    </DsModal>
+
+    <!-- MODAL 5: Selesai Perbaikan / Maintenance -->
     <DsModal
       v-model="modalSelesaiPerbaikanTerbuka"
       title="Selesai Perbaikan / Maintenance"
@@ -636,7 +728,7 @@
       </form>
     </DsModal>
 
-    <!-- MODAL 5: Edit Aset -->
+    <!-- MODAL 6: Edit Aset -->
     <FormAsetModal
       v-model="modalEditAsetTerbuka"
       :asetId="aset ? aset.id : ''"
@@ -678,6 +770,7 @@ const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const modalMulaiPerbaikanTerbuka = ref(false)
+const modalPerpanjangPerbaikanTerbuka = ref(false)
 const modalSelesaiPerbaikanTerbuka = ref(false)
 const modalEditAsetTerbuka = ref(false)
 
@@ -719,6 +812,12 @@ const sedangDiperbaikiAdminAset = computed(
   () => aset.value?.status === 'Perbaikan' && !menungguJadwalPerbaikan.value
 )
 
+const isMaintenanceTerlambat = computed(() => {
+  if (!sedangDiperbaikiAdminAset.value || !maintenanceAktif.value) return false
+  if (!punyaEstimasiKembali(maintenanceAktif.value)) return false
+  return String(maintenanceAktif.value.estimasiKembali).trim() < ambilTanggalHariIniLokal()
+})
+
 // 3. Helper tampilan status, tanggal, catatan, & navigasi kembali
 function warnaKondisi(kondisi) {
   if (kondisi === 'Rusak Berat') return 'status-pill--red'
@@ -737,6 +836,11 @@ function isLogMaintenance(item) {
 
 function isSedangDiperbaikiLog(item) {
   return item?.status === 'Maintenance' && item?.namaPeminjam !== 'Admin Peminjaman'
+}
+
+function isLogMaintenanceTerlambat(item) {
+  if (!isSedangDiperbaikiLog(item) || !punyaEstimasiKembali(item)) return false
+  return String(item.estimasiKembali).trim() < ambilTanggalHariIniLokal()
 }
 
 function tipeCatatanKembali(item) {
@@ -978,11 +1082,16 @@ function simpanPengembalian() {
   }
 }
 
-// 7. Aksi Modal Perbaiki & Selesai Perbaikan
+// 7. Aksi Modal Perbaiki, Perpanjang Durasi, & Selesai Perbaikan
 const formPerbaikan = reactive({
   kondisiAwal: 'Rusak Ringan',
   estimasiSelesai: '',
   keluhan: ''
+})
+
+const formPerpanjangPerbaikan = reactive({
+  estimasiBaru: '',
+  catatan: ''
 })
 
 const formSelesaiPerbaikan = reactive({
@@ -1045,6 +1154,47 @@ function simpanMulaiPerbaikan() {
   pesanSukses.value = `Aset ${aset.value.nama} telah dijadwalkan perbaikan oleh Admin Aset.`
 }
 
+function bukaModalPerpanjangPerbaikan() {
+  if (!aset.value || !maintenanceAktif.value) return
+  errorModal.value = ''
+  pesanSukses.value = ''
+  formPerpanjangPerbaikan.estimasiBaru = ''
+  formPerpanjangPerbaikan.catatan = ''
+  modalPerpanjangPerbaikanTerbuka.value = true
+}
+
+function simpanPerpanjangPerbaikan() {
+  if (!aset.value) return
+  errorModal.value = ''
+
+  if (!formPerpanjangPerbaikan.estimasiBaru) {
+    errorModal.value = 'Tanggal estimasi selesai baru wajib diisi.'
+    return
+  }
+  if (formPerpanjangPerbaikan.estimasiBaru < ambilTanggalHariIniLokal()) {
+    errorModal.value = 'Tanggal estimasi selesai baru tidak boleh lebih awal dari hari ini.'
+    return
+  }
+  if (!formPerpanjangPerbaikan.catatan.trim()) {
+    errorModal.value = 'Tuliskan alasan perpanjangan durasi perbaikan.'
+    return
+  }
+
+  const hasil = peminjamanStore.perpanjangPerbaikanAset({
+    kodeAset: aset.value.id,
+    estimasiBaru: formPerpanjangPerbaikan.estimasiBaru,
+    catatan: formPerpanjangPerbaikan.catatan.trim()
+  })
+
+  if (!hasil.sukses) {
+    errorModal.value = hasil.pesan
+    return
+  }
+
+  modalPerpanjangPerbaikanTerbuka.value = false
+  pesanSukses.value = `Estimasi selesai perbaikan ${aset.value.nama} berhasil diperpanjang hingga ${formatTanggal(hasil.estimasiBaru)}.`
+}
+
 function bukaModalSelesaiPerbaikan() {
   if (!aset.value) return
   pesanSukses.value = ''
@@ -1085,7 +1235,8 @@ function simpanSelesaiPerbaikan() {
   flex-wrap: wrap;
 }
 
-.header-actions-group {
+.header-actions-group,
+.banner-actions-group {
   display: flex;
   align-items: center;
   gap: 8px;
