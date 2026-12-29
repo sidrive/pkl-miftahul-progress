@@ -47,9 +47,52 @@
 
     <!-- Kartu Tabel Riwayat Transaksi -->
     <DsCard variant="outlined" class="table-card">
-      <!-- State 1: Loading -->
-      <div v-if="isLoading" class="loading-state">
-        <p>Memuat riwayat peminjaman...</p>
+      <!-- State 1: Skeleton Loading -->
+      <div v-if="isLoading" class="table-responsive" aria-busy="true">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ASET</th>
+              <th>PEMINJAM &amp; CATATAN</th>
+              <th>WAKTU PINJAM</th>
+              <th>ESTIMASI / KEMBALI</th>
+              <th>STATUS</th>
+              <th>AKSI</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="n in itemPerHalaman" :key="`skel-riwayat-${n}`">
+              <td>
+                <div class="aset-item-cell">
+                  <div class="skeleton-box skeleton-thumb"></div>
+                  <div class="skeleton-text-group">
+                    <span class="skeleton-box skeleton-title"></span>
+                    <span class="skeleton-box skeleton-sub"></span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="skeleton-text-group">
+                  <span class="skeleton-box skeleton-peminjam"></span>
+                  <span class="skeleton-box skeleton-divisi"></span>
+                  <span class="skeleton-box skeleton-note"></span>
+                </div>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-date"></span>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-date"></span>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-pill"></span>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-aksi"></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <!-- State 2: Empty State Informatif -->
@@ -492,7 +535,13 @@
         </div>
 
         <div class="form-actions">
-          <DsButton type="button" variant="secondary" size="medium" @click="modalPinjamTerbuka = false">
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="medium"
+            :disabled="sedangMenyimpan"
+            @click="modalPinjamTerbuka = false"
+          >
             Batal
           </DsButton>
           <DsButton
@@ -501,10 +550,11 @@
             size="medium"
             :disabled="
               !formPinjamLengkap ||
-              Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)
+              Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh) ||
+              sedangMenyimpan
             "
           >
-            Simpan Peminjaman
+            {{ sedangMenyimpan ? 'Menyimpan...' : 'Simpan Peminjaman' }}
           </DsButton>
         </div>
       </form>
@@ -550,16 +600,22 @@
         </div>
 
         <div class="form-actions">
-          <DsButton type="button" variant="secondary" size="medium" @click="modalKembaliTerbuka = false">
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="medium"
+            :disabled="sedangMengembalikan"
+            @click="modalKembaliTerbuka = false"
+          >
             Batal
           </DsButton>
           <DsButton
             type="submit"
             variant="success"
             size="medium"
-            :disabled="!formKembali.catatan.trim()"
+            :disabled="!formKembali.catatan.trim() || sedangMengembalikan"
           >
-            Tandai Dikembalikan
+            {{ sedangMengembalikan ? 'Memproses...' : 'Tandai Dikembalikan' }}
           </DsButton>
         </div>
       </form>
@@ -698,6 +754,11 @@ const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
+const sedangMenyimpan = ref(false)
+const sedangMengembalikan = ref(false)
+
+const jedaSingkat = (ms = 350) =>
+  new Promise((resolve) => setTimeout(resolve, ms))
 
 const dropdownAsetTerbuka = ref(false)
 const dropdownKaryawanTerbuka = ref(false)
@@ -968,6 +1029,7 @@ function resetFilter() {
 function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
+  sedangMenyimpan.value = false
   dropdownAsetTerbuka.value = false
   dropdownKaryawanTerbuka.value = false
   Object.assign(formPinjam, {
@@ -983,7 +1045,8 @@ function bukaModalPinjam() {
   modalPinjamTerbuka.value = true
 }
 
-function simpanPeminjaman() {
+async function simpanPeminjaman() {
+  if (sedangMenyimpan.value) return
   errorModal.value = ''
   if (!formPinjam.inputAset.trim()) {
     errorModal.value = 'Silakan ketik atau pilih aset yang akan dipinjam.'
@@ -1025,29 +1088,36 @@ function simpanPeminjaman() {
     return
   }
 
-  const hasil = peminjamanStore.catatPeminjaman({
-    kodeAset: asetDipilih.id,
-    kodePeminjam: karyawanTerpilih.value.kode,
-    namaPeminjam: karyawanTerpilih.value.nama,
-    divisi: karyawanTerpilih.value.divisi,
-    tglPinjam: formPinjam.tglPinjam,
-    estimasiKembali: formPinjam.estimasiKembali,
-    keperluan: formPinjam.keperluan.trim()
-  })
+  sedangMenyimpan.value = true
+  try {
+    await jedaSingkat(350)
+    const hasil = peminjamanStore.catatPeminjaman({
+      kodeAset: asetDipilih.id,
+      kodePeminjam: karyawanTerpilih.value.kode,
+      namaPeminjam: karyawanTerpilih.value.nama,
+      divisi: karyawanTerpilih.value.divisi,
+      tglPinjam: formPinjam.tglPinjam,
+      estimasiKembali: formPinjam.estimasiKembali,
+      keperluan: formPinjam.keperluan.trim()
+    })
 
-  if (!hasil.sukses) {
-    errorModal.value = hasil.pesan
-    return
+    if (!hasil.sukses) {
+      errorModal.value = hasil.pesan
+      return
+    }
+
+    dropdownAsetTerbuka.value = false
+    dropdownKaryawanTerbuka.value = false
+    modalPinjamTerbuka.value = false
+    pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
+  } finally {
+    sedangMenyimpan.value = false
   }
-
-  dropdownAsetTerbuka.value = false
-  dropdownKaryawanTerbuka.value = false
-  modalPinjamTerbuka.value = false
-  pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
 
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
+  sedangMengembalikan.value = false
   transaksiDipilih.value = transaksi
   const asetTerkait = asetStore.ambilAsetById(transaksi.kodeAset)
   formKembali.kondisi = asetTerkait ? asetTerkait.kondisi : 'Baik'
@@ -1055,26 +1125,32 @@ function bukaModalKembali(transaksi) {
   modalKembaliTerbuka.value = true
 }
 
-function simpanPengembalian() {
-  if (!transaksiDipilih.value) return
+async function simpanPengembalian() {
+  if (!transaksiDipilih.value || sedangMengembalikan.value) return
   const catatanBersih = formKembali.catatan.trim()
   if (!catatanBersih) return
   const namaAset = transaksiDipilih.value.namaAset
   const kodeAset = transaksiDipilih.value.kodeAset
 
-  const hasil = peminjamanStore.kembalikanAset(
-    transaksiDipilih.value.id,
-    catatanBersih,
-    formKembali.kondisi
-  )
+  sedangMengembalikan.value = true
+  try {
+    await jedaSingkat(350)
+    const hasil = peminjamanStore.kembalikanAset(
+      transaksiDipilih.value.id,
+      catatanBersih,
+      formKembali.kondisi
+    )
 
-  if (hasil.sukses) {
-    modalKembaliTerbuka.value = false
-    pesanSukses.value =
-      hasil.statusAset === 'Perbaikan'
-        ? `Aset ${namaAset} (${kodeAset}) dikembalikan dengan kondisi Rusak Berat dan otomatis masuk status Maintenance.`
-        : `Aset ${namaAset} (${kodeAset}) telah ditandai Dikembalikan dan kini berstatus Tersedia.`
-    transaksiDipilih.value = null
+    if (hasil.sukses) {
+      modalKembaliTerbuka.value = false
+      pesanSukses.value =
+        hasil.statusAset === 'Perbaikan'
+          ? `Aset ${namaAset} (${kodeAset}) dikembalikan dengan kondisi Rusak Berat dan otomatis masuk status Maintenance.`
+          : `Aset ${namaAset} (${kodeAset}) telah ditandai Dikembalikan dan kini berstatus Tersedia.`
+      transaksiDipilih.value = null
+    }
+  } finally {
+    sedangMengembalikan.value = false
   }
 }
 </script>
@@ -1092,6 +1168,80 @@ function simpanPengembalian() {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+/* Skeleton Loading Animation */
+.skeleton-box {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.skeleton-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 120px;
+}
+
+.skeleton-title {
+  width: 145px;
+  height: 14px;
+}
+
+.skeleton-sub {
+  width: 75px;
+  height: 11px;
+}
+
+.skeleton-peminjam {
+  width: 130px;
+  height: 14px;
+}
+
+.skeleton-divisi {
+  width: 85px;
+  height: 11px;
+}
+
+.skeleton-note {
+  width: 190px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.skeleton-date {
+  width: 110px;
+  height: 14px;
+}
+
+.skeleton-pill {
+  width: 102px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.skeleton-aksi {
+  width: 68px;
+  height: 14px;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .status-pill--blue {
@@ -1485,6 +1635,14 @@ function simpanPengembalian() {
   .btn-reset-hp:hover {
     background-color: #e2e8f0;
     color: #0f172a;
+  }
+
+  .skeleton-title {
+    width: 115px;
+  }
+
+  .skeleton-note {
+    width: 140px;
   }
 
   .combo-dropdown-list {

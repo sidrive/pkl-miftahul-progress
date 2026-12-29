@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
+import { supabase } from '../lib/supabase'
 
 const KEY_COUNTER_ASET = 'simaset_last_aset_id'
 
@@ -25,7 +26,45 @@ function ambilAngkaKodeAset(kode) {
   return !isNaN(angka) && angka > 0 ? angka : 0
 }
 
-// Data awal aset perusahaan (muncul otomatis jika localStorage masih kosong)
+// Penerjemah format baris Supabase (snake_case) -> format objek Vue (camelCase)
+function dariBarisSupabase(baris) {
+  return {
+    id: baris.id || '',
+    nama: baris.nama || '',
+    kategori: baris.kategori || '',
+    nomorSeri: baris.nomor_seri || '',
+    lokasi: baris.lokasi || '',
+    kondisi: baris.kondisi || 'Baik',
+    status: baris.status || 'Tersedia',
+    tanggalBeli: baris.tanggal_beli || '',
+    keterangan: baris.keterangan || '',
+    tglDibuat: baris.tgl_dibuat || '',
+    jamDibuat: baris.jam_dibuat || '',
+    tglDiubah: baris.tgl_diubah || '',
+    jamDiubah: baris.jam_diubah || ''
+  }
+}
+
+// Penerjemah format objek Vue (camelCase) -> format kolom Supabase (snake_case)
+function keBarisSupabase(item) {
+  return {
+    id: String(item.id || '').trim().toUpperCase(),
+    nama: item.nama || '',
+    kategori: item.kategori || '',
+    nomor_seri: item.nomorSeri || '',
+    lokasi: item.lokasi || '',
+    kondisi: item.kondisi || 'Baik',
+    status: item.status || 'Tersedia',
+    tanggal_beli: item.tanggalBeli || '',
+    keterangan: item.keterangan || '',
+    tgl_dibuat: item.tglDibuat || '',
+    jam_dibuat: item.jamDibuat || '',
+    tgl_diubah: item.tglDiubah || '',
+    jam_diubah: item.jamDiubah || ''
+  }
+}
+
+// Data awal aset perusahaan (otomatis diisikan jika tabel Supabase masih kosong)
 const dataAwalAset = [
   {
     id: 'AST-001',
@@ -99,8 +138,11 @@ export const useAsetStore = defineStore('aset', () => {
   // 1. State utama daftar aset
   const daftarAset = ref([])
   const sudahDimuat = ref(false)
+  const sedangMemuat = ref(false)
+  let realtimeAktif = false
+  let timerSinkron = null
 
-  // Simpan perubahan ke localStorage
+  // Simpan cadangan ke localStorage agar tampilan tetap instan
   function simpanKeStorage() {
     localStorage.setItem('simaset_aset', JSON.stringify(daftarAset.value))
   }
@@ -137,23 +179,91 @@ export const useAsetStore = defineStore('aset', () => {
     return tertinggi
   }
 
-  // 2. Muat data aset dari localStorage (atau isi dengan data awal jika belum ada)
-  function muatAset() {
-    const tersimpan = localStorage.getItem('simaset_aset')
-    if (tersimpan) {
-      daftarAset.value = JSON.parse(tersimpan)
-    } else {
-      daftarAset.value = dataAwalAset
-      simpanKeStorage()
+  // 2. Muat data aset dari Supabase (dengan cache lokal instan & auto-seed jika tabel masih kosong)
+  async function muatAset() {
+    if (daftarAset.value.length === 0) {
+      const cacheLokal = localStorage.getItem('simaset_aset')
+      if (cacheLokal) {
+        try {
+          daftarAset.value = JSON.parse(cacheLokal)
+        } catch {
+          daftarAset.value = []
+        }
+      }
     }
-    perbaruiCounterAset()
-    sudahDimuat.value = true
+
+    if (sedangMemuat.value) return
+    sedangMemuat.value = true
+
+    try {
+      const { data, error } = await supabase
+        .from('aset')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Gagal memuat data aset dari Supabase:', error.message)
+        if (daftarAset.value.length === 0) {
+          daftarAset.value = dataAwalAset
+          simpanKeStorage()
+        }
+        return
+      }
+
+      if (Array.isArray(data) && data.length > 0) {
+        daftarAset.value = data.map(dariBarisSupabase)
+        simpanKeStorage()
+      } else {
+        // Jika tabel aset di Supabase masih kosong, isi otomatis dengan dataAwalAset
+        const barisSeed = dataAwalAset.map(keBarisSupabase)
+        const { data: hasilSeed, error: errorSeed } = await supabase
+          .from('aset')
+          .insert(barisSeed)
+          .select()
+
+        if (!errorSeed && Array.isArray(hasilSeed)) {
+          daftarAset.value = hasilSeed.map(dariBarisSupabase)
+        } else {
+          if (errorSeed) {
+            console.error('Gagal mengisi data awal aset ke Supabase:', errorSeed.message)
+          }
+          daftarAset.value = dataAwalAset
+        }
+        simpanKeStorage()
+      }
+
+      perbaruiCounterAset()
+      sudahDimuat.value = true
+    } finally {
+      sedangMemuat.value = false
+    }
   }
 
-  // Jalankan muatAset otomatis saat store pertama kali dipanggil
+  // Pendengar perubahan real-time dari Supabase untuk tabel `aset`
+  function aktifkanRealtimeAset() {
+    if (realtimeAktif) return
+    realtimeAktif = true
+
+    supabase
+      .channel('simaset-realtime-aset')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'aset' },
+        () => {
+          clearTimeout(timerSinkron)
+          timerSinkron = setTimeout(() => {
+            muatAset()
+          }, 250)
+        }
+      )
+      .subscribe()
+  }
+
+  // Jalankan muatAset & aktifkan channel real-time saat store pertama kali dipanggil
   if (!sudahDimuat.value) {
     muatAset()
   }
+  aktifkanRealtimeAset()
 
   // 3. Getters (Computed): Ringkasan statistik aset per status untuk Dashboard
   const totalAset = computed(() => daftarAset.value.length)
@@ -215,25 +325,35 @@ export const useAsetStore = defineStore('aset', () => {
     return `AST-${String(tertinggi + 1).padStart(3, '0')}`
   }
 
-  // 6. Actions CRUD Aset (otomatis mencatat tanggal & jam WIB saat tambah/ubah aset)
-  function tambahAset(dataBaru) {
+  // 6. Actions CRUD Aset (sinkron ke state lokal + Supabase)
+  async function tambahAset(dataBaru) {
     const idBersih = dataBaru.id.trim().toUpperCase()
-    daftarAset.value.unshift({
+    const itemBaru = {
       ...dataBaru,
       id: idBersih,
       tglDibuat: dataBaru.tglDibuat || ambilTanggalHariIniLokal(),
       jamDibuat: dataBaru.jamDibuat || ambilJamSekarangLokal()
-    })
+    }
+
+    daftarAset.value.unshift(itemBaru)
     simpanKeStorage()
     perbaruiCounterAset(ambilAngkaKodeAset(idBersih))
+
+    const { error } = await supabase
+      .from('aset')
+      .insert([keBarisSupabase(itemBaru)])
+
+    if (error) {
+      console.error('Gagal menambah aset ke Supabase:', error.message)
+    }
   }
 
-  function ubahAset(idLama, dataUpdate) {
+  async function ubahAset(idLama, dataUpdate) {
     const index = daftarAset.value.findIndex((a) => a.id === idLama)
     if (index !== -1) {
       const idBersih = dataUpdate.id.trim().toUpperCase()
       const dataLama = daftarAset.value[index]
-      daftarAset.value[index] = {
+      const itemTerbaru = {
         ...dataLama,
         ...dataUpdate,
         id: idBersih,
@@ -242,15 +362,35 @@ export const useAsetStore = defineStore('aset', () => {
         tglDiubah: ambilTanggalHariIniLokal(),
         jamDiubah: ambilJamSekarangLokal()
       }
+
+      daftarAset.value[index] = itemTerbaru
       simpanKeStorage()
       perbaruiCounterAset(ambilAngkaKodeAset(idBersih))
+
+      const { error } = await supabase
+        .from('aset')
+        .update(keBarisSupabase(itemTerbaru))
+        .eq('id', idLama)
+
+      if (error) {
+        console.error('Gagal memperbarui aset di Supabase:', error.message)
+      }
     }
   }
 
-  function hapusAset(id) {
+  async function hapusAset(id) {
     perbaruiCounterAset(ambilAngkaKodeAset(id))
     daftarAset.value = daftarAset.value.filter((a) => a.id !== id)
     simpanKeStorage()
+
+    const { error } = await supabase
+      .from('aset')
+      .delete()
+      .eq('id', id)
+
+    if (error) {
+      console.error('Gagal menghapus aset di Supabase:', error.message)
+    }
   }
 
   return {

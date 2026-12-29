@@ -44,7 +44,7 @@
               v-model="form.id"
               label="Kode Aset"
               placeholder="AST-007"
-              :disabled="isEdit"
+              disabled
             />
             <p v-if="!isEdit && kodeDuplikatRealTime" class="kode-error-hint">
               Kode aset "{{ form.id.trim().toUpperCase() }}" sudah terdaftar.
@@ -161,6 +161,7 @@
             type="button"
             variant="danger"
             size="medium"
+            :disabled="sedangMenyimpan || sedangMenghapus"
             @click="konfirmasiHapus"
           >
             Hapus Aset
@@ -172,6 +173,7 @@
             type="button"
             variant="secondary"
             size="medium"
+            :disabled="sedangMenyimpan || sedangMenghapus"
             @click="$emit('update:modelValue', false)"
           >
             Batal
@@ -180,10 +182,16 @@
             type="button"
             variant="primary"
             size="medium"
-            :disabled="!formLengkap"
+            :disabled="!formLengkap || sedangMenyimpan || sedangMenghapus"
             @click="simpanForm"
           >
-            {{ isEdit ? 'Simpan Perubahan' : 'Simpan Aset' }}
+            {{
+              sedangMenyimpan
+                ? 'Menyimpan...'
+                : isEdit
+                  ? 'Simpan Perubahan'
+                  : 'Simpan Aset'
+            }}
           </DsButton>
         </div>
       </div>
@@ -210,6 +218,7 @@
           type="button"
           variant="secondary"
           size="medium"
+          :disabled="sedangMenghapus"
           @click="modalHapusTerbuka = false"
         >
           Batal
@@ -218,9 +227,10 @@
           type="button"
           variant="danger"
           size="medium"
+          :disabled="sedangMenghapus"
           @click="eksekusiHapusAset"
         >
-          Ya, Hapus Aset
+          {{ sedangMenghapus ? 'Menghapus...' : 'Ya, Hapus Aset' }}
         </DsButton>
       </div>
     </DsModal>
@@ -257,7 +267,12 @@ const kondisiAwal = ref('Baik')
 const namaAwal = ref('')
 const pesanError = ref('')
 const modalHapusTerbuka = ref(false)
+const sedangMenyimpan = ref(false)
+const sedangMenghapus = ref(false)
 const hariIni = ambilTanggalHariIniLokal()
+
+const jedaSingkat = (ms = 350) =>
+  new Promise((resolve) => setTimeout(resolve, ms))
 
 const sedangDipinjam = computed(
   () => isEdit.value && statusAwal.value === 'Dipinjam'
@@ -427,6 +442,8 @@ function muatForm() {
   peminjamanStore.muatPeminjaman()
   pesanError.value = ''
   modalHapusTerbuka.value = false
+  sedangMenyimpan.value = false
+  sedangMenghapus.value = false
 
   if (isEdit.value) {
     const dataLama = asetStore.ambilAsetById(props.asetId)
@@ -496,7 +513,8 @@ function sinkronLogMaintenance(asetData, statusSebelumnya) {
   }
 }
 
-function simpanForm() {
+async function simpanForm() {
+  if (sedangMenyimpan.value || sedangMenghapus.value) return
   pesanError.value = ''
 
   if (!form.nama.trim()) {
@@ -583,23 +601,28 @@ function simpanForm() {
   form.keterangan = keteranganTrim
   form.kategori = kategoriFinal
 
-  if (isEdit.value) {
-    const namaSebelumnya = namaAwal.value
-    asetStore.ubahAset(idLama, form)
-    peminjamanStore.sinkronkanAset({
-      id: form.id,
-      namaLama: namaSebelumnya,
-      nama: form.nama
-    })
-    peminjamanStore.muatPeminjaman()
-    sinkronLogMaintenance({ ...form }, statusAwal.value)
-    emit('update:modelValue', false)
-    emit('saved', { mode: 'edit', aset: { ...form } })
-  } else {
-    asetStore.tambahAset(form)
-    sinkronLogMaintenance({ ...form }, 'Tersedia')
-    emit('update:modelValue', false)
-    emit('saved', { mode: 'tambah', aset: { ...form } })
+  sedangMenyimpan.value = true
+  try {
+    if (isEdit.value) {
+      const namaSebelumnya = namaAwal.value
+      await Promise.all([asetStore.ubahAset(idLama, form), jedaSingkat(350)])
+      peminjamanStore.sinkronkanAset({
+        id: form.id,
+        namaLama: namaSebelumnya,
+        nama: form.nama
+      })
+      peminjamanStore.muatPeminjaman()
+      sinkronLogMaintenance({ ...form }, statusAwal.value)
+      emit('update:modelValue', false)
+      emit('saved', { mode: 'edit', aset: { ...form } })
+    } else {
+      await Promise.all([asetStore.tambahAset(form), jedaSingkat(350)])
+      sinkronLogMaintenance({ ...form }, 'Tersedia')
+      emit('update:modelValue', false)
+      emit('saved', { mode: 'tambah', aset: { ...form } })
+    }
+  } finally {
+    sedangMenyimpan.value = false
   }
 }
 
@@ -614,12 +637,18 @@ function konfirmasiHapus() {
   modalHapusTerbuka.value = true
 }
 
-function eksekusiHapusAset() {
-  const dataTerhapus = { id: form.id, nama: form.nama }
-  asetStore.hapusAset(form.id)
-  modalHapusTerbuka.value = false
-  emit('update:modelValue', false)
-  emit('deleted', dataTerhapus)
+async function eksekusiHapusAset() {
+  if (sedangMenghapus.value) return
+  sedangMenghapus.value = true
+  try {
+    const dataTerhapus = { id: form.id, nama: form.nama }
+    await Promise.all([asetStore.hapusAset(form.id), jedaSingkat(350)])
+    modalHapusTerbuka.value = false
+    emit('update:modelValue', false)
+    emit('deleted', dataTerhapus)
+  } finally {
+    sedangMenghapus.value = false
+  }
 }
 </script>
 

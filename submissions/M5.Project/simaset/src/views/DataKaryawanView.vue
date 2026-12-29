@@ -201,14 +201,20 @@
             placeholder="Ketik sandi baru (min. 6 karakter)..."
           />
           <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <DsButton type="button" variant="warning" size="small" @click="resetPasswordKaryawan">
+            <DsButton
+              type="button"
+              variant="warning"
+              size="small"
+              :disabled="sedangMenyimpan || sedangMenghapus"
+              @click="resetPasswordKaryawan"
+            >
               Reset Sandi (123456)
             </DsButton>
             <DsButton
               type="button"
               variant="danger"
               size="small"
-              :disabled="adalahAdminTerakhirRoleIni"
+              :disabled="adalahAdminTerakhirRoleIni || sedangMenyimpan || sedangMenghapus"
               :title="
                 adalahAdminTerakhirRoleIni
                   ? `Minimal harus ada 1 akun ${labelRoleTampil(roleAsliEdit)} aktif`
@@ -225,8 +231,23 @@
         </div>
 
         <div class="form-actions">
-          <DsButton type="button" variant="secondary" size="medium" @click="modalTerbuka = false">Batal</DsButton>
-          <DsButton type="submit" variant="primary" size="medium" :disabled="!formLengkap">Simpan Data</DsButton>
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="medium"
+            :disabled="sedangMenyimpan || sedangMenghapus"
+            @click="modalTerbuka = false"
+          >
+            Batal
+          </DsButton>
+          <DsButton
+            type="submit"
+            variant="primary"
+            size="medium"
+            :disabled="!formLengkap || sedangMenyimpan || sedangMenghapus"
+          >
+            {{ sedangMenyimpan ? 'Menyimpan...' : 'Simpan Data' }}
+          </DsButton>
         </div>
       </form>
     </DsModal>
@@ -248,6 +269,7 @@
           type="button"
           variant="secondary"
           size="medium"
+          :disabled="sedangMenghapus"
           @click="modalHapusTerbuka = false"
         >
           Batal
@@ -256,9 +278,10 @@
           type="button"
           variant="danger"
           size="medium"
+          :disabled="sedangMenghapus"
           @click="eksekusiHapusKaryawan"
         >
-          Ya, Hapus Karyawan
+          {{ sedangMenghapus ? 'Menghapus...' : 'Ya, Hapus Karyawan' }}
         </DsButton>
       </div>
     </DsModal>
@@ -343,6 +366,11 @@ const roleAsliEdit = ref('staff')
 const passwordBaru = ref('')
 const errorModal = ref('')
 const suksesModal = ref('')
+const sedangMenyimpan = ref(false)
+const sedangMenghapus = ref(false)
+
+const jedaSingkat = (ms = 350) =>
+  new Promise((resolve) => setTimeout(resolve, ms))
 
 // Deteksi apakah user sedang mengedit akun miliknya sendiri
 const sedangEditAkunSendiri = computed(() => {
@@ -534,6 +562,8 @@ function bukaModalTambah() {
   errorModal.value = ''
   suksesModal.value = ''
   modalHapusTerbuka.value = false
+  sedangMenyimpan.value = false
+  sedangMenghapus.value = false
   const kodeBaru = buatKodeOtomatis()
   Object.assign(form, {
     kode: kodeBaru,
@@ -556,6 +586,8 @@ function bukaModalEdit(item) {
   errorModal.value = ''
   suksesModal.value = ''
   modalHapusTerbuka.value = false
+  sedangMenyimpan.value = false
+  sedangMenghapus.value = false
   Object.assign(form, {
     ...item,
     role: String(item.role || 'staff').toLowerCase(),
@@ -567,7 +599,8 @@ function bukaModalEdit(item) {
 }
 
 // 15. Validasi dan simpan data (baik mode Tambah maupun mode Edit)
-function simpanKaryawan() {
+async function simpanKaryawan() {
+  if (sedangMenyimpan.value || sedangMenghapus.value) return
   errorModal.value = ''
   suksesModal.value = ''
 
@@ -626,54 +659,62 @@ function simpanKaryawan() {
   form.alamat = form.alamat.trim()
   form.divisi = divisiFinal
 
-  if (modeEdit.value) {
-    if (passwordBaru.value.trim()) {
-      if (passwordBaru.value.trim().length < 6) {
-        errorModal.value = 'Password baru minimal 6 karakter.'
-        return
-      }
-      form.password = passwordBaru.value.trim()
-    }
-    const karyawanLama = daftarKaryawan.value.find((k) => k.kode === kodeAsliEdit.value)
-    const namaLama = karyawanLama ? karyawanLama.nama : form.nama
-
-    const hasilUbah = ubahKaryawan(kodeAsliEdit.value, form)
-    if (!hasilUbah.sukses) {
-      errorModal.value = hasilUbah.pesan
-      return
-    }
-
-    peminjamanStore.sinkronkanKaryawan({
-      kode: form.kode,
-      namaLama,
-      nama: form.nama,
-      divisi: form.divisi
-    })
-    peminjamanStore.muatPeminjaman()
-
-    // Sinkronkan sessionStorage & beritahu AppLayout jika akun sendiri diperbarui
-    if (sedangEditAkunSendiri.value) {
-      sessionStorage.setItem(
-        'simaset_user',
-        JSON.stringify({
-          kode: form.kode,
-          email: form.email.trim().toLowerCase(),
-          nama: form.nama,
-          role: form.role.toLowerCase(),
-          jabatan: `${labelRoleTampil(form.role)} - ${form.divisi}`
-        })
-      )
-      window.dispatchEvent(new Event('simaset-user-updated'))
-    }
-    jalankanFilter(true)
-  } else {
-    tambahKaryawan(form)
-    jalankanFilter(true)
-    const totalHalamanBaru = Math.max(1, Math.ceil(karyawanTersaring.value.length / itemPerHalaman))
-    halamanAktif.value = totalHalamanBaru
+  if (modeEdit.value && passwordBaru.value.trim() && passwordBaru.value.trim().length < 6) {
+    errorModal.value = 'Password baru minimal 6 karakter.'
+    return
   }
 
-  modalTerbuka.value = false
+  sedangMenyimpan.value = true
+  try {
+    await jedaSingkat(350)
+
+    if (modeEdit.value) {
+      if (passwordBaru.value.trim()) {
+        form.password = passwordBaru.value.trim()
+      }
+      const karyawanLama = daftarKaryawan.value.find((k) => k.kode === kodeAsliEdit.value)
+      const namaLama = karyawanLama ? karyawanLama.nama : form.nama
+
+      const hasilUbah = ubahKaryawan(kodeAsliEdit.value, form)
+      if (!hasilUbah.sukses) {
+        errorModal.value = hasilUbah.pesan
+        return
+      }
+
+      peminjamanStore.sinkronkanKaryawan({
+        kode: form.kode,
+        namaLama,
+        nama: form.nama,
+        divisi: form.divisi
+      })
+      peminjamanStore.muatPeminjaman()
+
+      // Sinkronkan sessionStorage & beritahu AppLayout jika akun sendiri diperbarui
+      if (sedangEditAkunSendiri.value) {
+        sessionStorage.setItem(
+          'simaset_user',
+          JSON.stringify({
+            kode: form.kode,
+            email: form.email.trim().toLowerCase(),
+            nama: form.nama,
+            role: form.role.toLowerCase(),
+            jabatan: `${labelRoleTampil(form.role)} - ${form.divisi}`
+          })
+        )
+        window.dispatchEvent(new Event('simaset-user-updated'))
+      }
+      jalankanFilter(true)
+    } else {
+      tambahKaryawan(form)
+      jalankanFilter(true)
+      const totalHalamanBaru = Math.max(1, Math.ceil(karyawanTersaring.value.length / itemPerHalaman))
+      halamanAktif.value = totalHalamanBaru
+    }
+
+    modalTerbuka.value = false
+  } finally {
+    sedangMenyimpan.value = false
+  }
 }
 
 // 16. Reset password karyawan ke default "123456" dan tampilkan info di dalam modal
@@ -710,21 +751,29 @@ function hapusKaryawan() {
     return
   }
 
+  sedangMenghapus.value = false
   modalHapusTerbuka.value = true
 }
 
 // 18. Menjalankan penghapusan karyawan setelah dikonfirmasi melalui DsModal
-function eksekusiHapusKaryawan() {
-  const hasilHapus = hapusKaryawanByKode(kodeAsliEdit.value)
-  if (!hasilHapus.sukses) {
-    errorModal.value = hasilHapus.pesan
-    modalHapusTerbuka.value = false
-    return
-  }
+async function eksekusiHapusKaryawan() {
+  if (sedangMenghapus.value) return
+  sedangMenghapus.value = true
+  try {
+    await jedaSingkat(350)
+    const hasilHapus = hapusKaryawanByKode(kodeAsliEdit.value)
+    if (!hasilHapus.sukses) {
+      errorModal.value = hasilHapus.pesan
+      modalHapusTerbuka.value = false
+      return
+    }
 
-  modalHapusTerbuka.value = false
-  jalankanFilter(true)
-  modalTerbuka.value = false
+    modalHapusTerbuka.value = false
+    jalankanFilter(true)
+    modalTerbuka.value = false
+  } finally {
+    sedangMenghapus.value = false
+  }
 }
 </script>
 

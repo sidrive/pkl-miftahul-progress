@@ -29,213 +29,293 @@
       {{ pesanSukses }}
     </div>
 
-    <!-- Banner Perbaikan / Maintenance Melewati Estimasi Selesai (Khusus Superadmin & Admin Aset) -->
-    <div
-      v-if="tampilNotifKondisiAset && peminjamanStore.maintenanceTerlambat.length > 0"
-      class="kondisi-banner kondisi-banner--danger"
-    >
-      <div class="kondisi-banner-left">
-        <div class="kondisi-banner-icon">!</div>
-        <div>
-          <div class="kondisi-banner-title">
-            Perhatian: {{ peminjamanStore.maintenanceTerlambat.length }} Perbaikan Aset Melewati Estimasi Selesai
-          </div>
-          <div class="kondisi-banner-desc">
-            <span>Segera selesaikan perbaikan atau perpanjang durasi estimasi</span>
-            <span v-if="daftarMaintenanceTerlambatTeks">
-              — <strong>{{ daftarMaintenanceTerlambatTeks }}</strong>
-            </span>
-          </div>
-        </div>
+    <!-- State: Skeleton Loading Saat Pertama Buka -->
+    <template v-if="isLoading">
+      <!-- 4 Kartu Statistik Skeleton -->
+      <div class="dash-stats-grid" aria-busy="true">
+        <DsCard
+          v-for="n in 4"
+          :key="`skel-dash-stat-${n}`"
+          variant="outlined"
+          class="skel-stat-card"
+        >
+          <span class="skeleton-box skeleton-stat-label"></span>
+          <span class="skeleton-box skeleton-stat-value"></span>
+          <span class="skeleton-box skeleton-stat-desc"></span>
+        </DsCard>
       </div>
 
-      <button
-        type="button"
-        class="kondisi-banner-btn"
-        @click="cekPerbaikanTerlambat"
-      >
-        Tindak Lanjuti -&gt;
-      </button>
-    </div>
-
-    <!-- Banner Notifikasi Kondisi Barang Rusak yang Belum Ditangani (Khusus Superadmin & Admin Aset) -->
-    <div
-      v-if="tampilNotifKondisiAset && asetPerluTindakLanjut.length > 0"
-      :class="[
-        'kondisi-banner',
-        asetMaintenanceBelumDitangani.length > 0
-          ? 'kondisi-banner--danger'
-          : 'kondisi-banner--warning'
-      ]"
-    >
-      <div class="kondisi-banner-left">
-        <div class="kondisi-banner-icon">!</div>
-        <div>
-          <div class="kondisi-banner-title">
-            Perhatian: {{ asetPerluTindakLanjut.length }} Aset Memerlukan Tindak Lanjut Kondisi
+      <!-- Grid Bawah 2 Kolom Skeleton -->
+      <div class="dash-bottom-grid" aria-busy="true">
+        <DsCard variant="outlined" class="panel-card">
+          <div class="panel-header">
+            <span class="skeleton-box skeleton-panel-title"></span>
+            <span class="skeleton-box skeleton-panel-link"></span>
           </div>
-          <div class="kondisi-banner-desc">
-            <span>{{ ringkasanKondisiTeks }}</span>
-            <span v-if="daftarNamaBermasalah"> — <strong>{{ daftarNamaBermasalah }}</strong></span>
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="kondisi-banner-btn"
-        @click="lihatAsetBermasalah"
-      >
-        Cek Aset -&gt;
-      </button>
-    </div>
-
-    <!-- 4 Kartu Statistik Menggunakan Komponen Reusable DsStatCard -->
-    <div class="dash-stats-grid">
-      <DsStatCard
-        label="Total Aset"
-        :value="asetStore.totalAset"
-        desc="Seluruh aset terdaftar"
-        variant="blue"
-      />
-      <DsStatCard
-        label="Tersedia"
-        :value="asetStore.jumlahTersedia"
-        desc="Siap dipinjamkan"
-        variant="green"
-      />
-      <DsStatCard
-        label="Dipinjamkan"
-        :value="asetStore.jumlahDipinjam"
-        desc="Sedang digunakan"
-        variant="yellow"
-      />
-      <DsStatCard
-        label="Maintenance"
-        :value="asetStore.jumlahPerbaikan"
-        desc="Dalam Perbaikan"
-        variant="red"
-      />
-    </div>
-
-    <!-- Grid Bawah 2 Kolom: Aktivitas Peminjaman Terbaru (Kiri) & Komposisi Status Aset (Kanan) -->
-    <div class="dash-bottom-grid">
-      <!-- Kolom Kiri: Transaksi Nyata dari peminjamanStore -->
-      <DsCard variant="outlined" class="panel-card">
-        <div class="panel-header">
-          <h3 class="panel-title">Aktivitas Peminjaman Terbaru</h3>
-          <button type="button" class="action-link" @click="router.push('/riwayat')">
-            Lihat Semua -&gt;
-          </button>
-        </div>
-
-        <div v-if="aktivitasTerbaru.length === 0" class="loading-state" style="padding:28px 20px;">
-          <p style="margin:0; font-size:0.84rem;">Belum ada aktivitas peminjaman tercatat.</p>
-        </div>
-
-        <div v-else class="table-responsive">
-          <table class="data-table dash-table">
-            <thead>
-              <tr>
-                <th>ASET</th>
-                <th>PEMINJAM</th>
-                <th>TANGGAL</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="item in aktivitasTerbaru"
-                :key="item.id"
-                class="clickable-row"
-                @click="router.push(`/aset/${item.kodeAset}`)"
-              >
-                <td>
-                  <div class="aset-cell">
-                    <div class="aset-thumb"></div>
-                    <div>
-                      <div class="font-semibold" style="color:#0f172a;">{{ item.namaAset }}</div>
-                      <div style="font-size:0.74rem; color:#94a3b8;">{{ item.kodeAset }}</div>
+          <div class="table-responsive">
+            <table class="data-table dash-table">
+              <thead>
+                <tr>
+                  <th>ASET</th>
+                  <th>PEMINJAM</th>
+                  <th>TANGGAL</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="n in 4" :key="`skel-dash-row-${n}`">
+                  <td>
+                    <div class="aset-cell">
+                      <div class="skeleton-box skeleton-thumb"></div>
+                      <div class="skeleton-text-group">
+                        <span class="skeleton-box skeleton-title"></span>
+                        <span class="skeleton-box skeleton-sub"></span>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="font-semibold" style="color:#0f172a;">{{ item.namaPeminjam }}</div>
-                  <div style="font-size:0.74rem; color:#94a3b8;">{{ item.divisi }}</div>
-                </td>
-                <td class="text-nowrap" style="color:#64748b;">
-                  {{ formatTanggal(item.tglPinjam) }}
-                </td>
-                <td class="text-nowrap">
-                  <span
-                    :class="[
-                      'status-pill',
-                      isSedangDiperbaikiLog(item) ? 'status-pill--blue' : warnaStatus(item.status)
-                    ]"
-                  >
-                    • {{ isSedangDiperbaikiLog(item) ? 'Sedang Diperbaiki' : item.status }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </DsCard>
+                  </td>
+                  <td>
+                    <div class="skeleton-text-group">
+                      <span class="skeleton-box skeleton-peminjam"></span>
+                      <span class="skeleton-box skeleton-sub"></span>
+                    </div>
+                  </td>
+                  <td class="text-nowrap">
+                    <span class="skeleton-box skeleton-date"></span>
+                  </td>
+                  <td class="text-nowrap">
+                    <span class="skeleton-box skeleton-pill"></span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </DsCard>
 
-      <!-- Kolom Kanan: Komposisi Status Aset -->
-      <DsCard variant="outlined" class="panel-card komposisi-card">
-        <h3 class="panel-title" style="margin-bottom:18px;">Komposisi Status Aset</h3>
-
-        <div class="progress-group">
-          <div class="progress-row">
-            <div class="progress-label-row">
-              <span class="font-semibold" style="color:#0f172a;">Tersedia</span>
-              <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahTersedia }} aset</span>
-            </div>
-            <div class="progress-track">
-              <div
-                class="progress-fill progress-fill--green"
-                :style="{ width: persenStatus(asetStore.jumlahTersedia) + '%' }"
-              ></div>
+        <DsCard variant="outlined" class="panel-card komposisi-card">
+          <span class="skeleton-box skeleton-panel-title" style="margin-bottom:18px;"></span>
+          <div class="progress-group">
+            <div v-for="n in 3" :key="`skel-prog-${n}`" class="progress-row">
+              <div class="progress-label-row">
+                <span class="skeleton-box skeleton-prog-label"></span>
+                <span class="skeleton-box skeleton-prog-val"></span>
+              </div>
+              <span class="skeleton-box skeleton-prog-track"></span>
             </div>
           </div>
+        </DsCard>
+      </div>
+    </template>
 
-          <div class="progress-row">
-            <div class="progress-label-row">
-              <span class="font-semibold" style="color:#0f172a;">Dipinjam</span>
-              <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahDipinjam }} aset</span>
+    <!-- Konten Utama Dashboard -->
+    <template v-else>
+      <!-- Banner Perbaikan / Maintenance Melewati Estimasi Selesai (Khusus Superadmin & Admin Aset) -->
+      <div
+        v-if="tampilNotifKondisiAset && peminjamanStore.maintenanceTerlambat.length > 0"
+        class="kondisi-banner kondisi-banner--danger"
+      >
+        <div class="kondisi-banner-left">
+          <div class="kondisi-banner-icon">!</div>
+          <div>
+            <div class="kondisi-banner-title">
+              Perhatian: {{ peminjamanStore.maintenanceTerlambat.length }} Perbaikan Aset Melewati Estimasi Selesai
             </div>
-            <div class="progress-track">
-              <div
-                class="progress-fill progress-fill--orange"
-                :style="{ width: persenStatus(asetStore.jumlahDipinjam) + '%' }"
-              ></div>
-            </div>
-          </div>
-
-          <div class="progress-row">
-            <div class="progress-label-row">
-              <span class="font-semibold" style="color:#0f172a;">Maintenance</span>
-              <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahPerbaikan }} aset</span>
-            </div>
-            <div class="progress-track">
-              <div
-                class="progress-fill progress-fill--red"
-                :style="{ width: persenStatus(asetStore.jumlahPerbaikan) + '%' }"
-              ></div>
+            <div class="kondisi-banner-desc">
+              <span>Segera selesaikan perbaikan atau perpanjang durasi estimasi</span>
+              <span v-if="daftarMaintenanceTerlambatTeks">
+                — <strong>{{ daftarMaintenanceTerlambatTeks }}</strong>
+              </span>
             </div>
           </div>
         </div>
 
-        <div v-if="asetStore.jumlahPerbaikan > 0" class="maintenance-alert">
-          {{ asetStore.jumlahPerbaikan }} aset sedang dalam perbaikan
+        <button
+          type="button"
+          class="kondisi-banner-btn"
+          @click="cekPerbaikanTerlambat"
+        >
+          Tindak Lanjuti -&gt;
+        </button>
+      </div>
+
+      <!-- Banner Notifikasi Kondisi Barang Rusak yang Belum Ditangani (Khusus Superadmin & Admin Aset) -->
+      <div
+        v-if="tampilNotifKondisiAset && asetPerluTindakLanjut.length > 0"
+        :class="[
+          'kondisi-banner',
+          asetMaintenanceBelumDitangani.length > 0
+            ? 'kondisi-banner--danger'
+            : 'kondisi-banner--warning'
+        ]"
+      >
+        <div class="kondisi-banner-left">
+          <div class="kondisi-banner-icon">!</div>
+          <div>
+            <div class="kondisi-banner-title">
+              Perhatian: {{ asetPerluTindakLanjut.length }} Aset Memerlukan Tindak Lanjut Kondisi
+            </div>
+            <div class="kondisi-banner-desc">
+              <span>{{ ringkasanKondisiTeks }}</span>
+              <span v-if="daftarNamaBermasalah"> — <strong>{{ daftarNamaBermasalah }}</strong></span>
+            </div>
+          </div>
         </div>
 
-        <div v-if="asetRusakRinganBelumDitangani.length > 0" class="rusak-ringan-alert">
-          {{ asetRusakRinganBelumDitangani.length }} aset berstatus kondisi Rusak Ringan
-        </div>
-      </DsCard>
-    </div>
+        <button
+          type="button"
+          class="kondisi-banner-btn"
+          @click="lihatAsetBermasalah"
+        >
+          Cek Aset -&gt;
+        </button>
+      </div>
+
+      <!-- 4 Kartu Statistik Menggunakan Komponen Reusable DsStatCard -->
+      <div class="dash-stats-grid">
+        <DsStatCard
+          label="Total Aset"
+          :value="asetStore.totalAset"
+          desc="Seluruh aset terdaftar"
+          variant="blue"
+        />
+        <DsStatCard
+          label="Tersedia"
+          :value="asetStore.jumlahTersedia"
+          desc="Siap dipinjamkan"
+          variant="green"
+        />
+        <DsStatCard
+          label="Dipinjamkan"
+          :value="asetStore.jumlahDipinjam"
+          desc="Sedang digunakan"
+          variant="yellow"
+        />
+        <DsStatCard
+          label="Maintenance"
+          :value="asetStore.jumlahPerbaikan"
+          desc="Dalam Perbaikan"
+          variant="red"
+        />
+      </div>
+
+      <!-- Grid Bawah 2 Kolom: Aktivitas Peminjaman Terbaru (Kiri) & Komposisi Status Aset (Kanan) -->
+      <div class="dash-bottom-grid">
+        <!-- Kolom Kiri: Transaksi Nyata dari peminjamanStore -->
+        <DsCard variant="outlined" class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Aktivitas Peminjaman Terbaru</h3>
+            <button type="button" class="action-link" @click="router.push('/riwayat')">
+              Lihat Semua -&gt;
+            </button>
+          </div>
+
+          <div v-if="aktivitasTerbaru.length === 0" class="loading-state" style="padding:28px 20px;">
+            <p style="margin:0; font-size:0.84rem;">Belum ada aktivitas peminjaman tercatat.</p>
+          </div>
+
+          <div v-else class="table-responsive">
+            <table class="data-table dash-table">
+              <thead>
+                <tr>
+                  <th>ASET</th>
+                  <th>PEMINJAM</th>
+                  <th>TANGGAL</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in aktivitasTerbaru"
+                  :key="item.id"
+                  class="clickable-row"
+                  @click="router.push(`/aset/${item.kodeAset}`)"
+                >
+                  <td>
+                    <div class="aset-cell">
+                      <div class="aset-thumb"></div>
+                      <div>
+                        <div class="font-semibold" style="color:#0f172a;">{{ item.namaAset }}</div>
+                        <div style="font-size:0.74rem; color:#94a3b8;">{{ item.kodeAset }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="font-semibold" style="color:#0f172a;">{{ item.namaPeminjam }}</div>
+                    <div style="font-size:0.74rem; color:#94a3b8;">{{ item.divisi }}</div>
+                  </td>
+                  <td class="text-nowrap" style="color:#64748b;">
+                    {{ formatTanggal(item.tglPinjam) }}
+                  </td>
+                  <td class="text-nowrap">
+                    <span
+                      :class="[
+                        'status-pill',
+                        isSedangDiperbaikiLog(item) ? 'status-pill--blue' : warnaStatus(item.status)
+                      ]"
+                    >
+                      • {{ isSedangDiperbaikiLog(item) ? 'Sedang Diperbaiki' : item.status }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </DsCard>
+
+        <!-- Kolom Kanan: Komposisi Status Aset -->
+        <DsCard variant="outlined" class="panel-card komposisi-card">
+          <h3 class="panel-title" style="margin-bottom:18px;">Komposisi Status Aset</h3>
+
+          <div class="progress-group">
+            <div class="progress-row">
+              <div class="progress-label-row">
+                <span class="font-semibold" style="color:#0f172a;">Tersedia</span>
+                <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahTersedia }} aset</span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill progress-fill--green"
+                  :style="{ width: persenStatus(asetStore.jumlahTersedia) + '%' }"
+                ></div>
+              </div>
+            </div>
+
+            <div class="progress-row">
+              <div class="progress-label-row">
+                <span class="font-semibold" style="color:#0f172a;">Dipinjam</span>
+                <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahDipinjam }} aset</span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill progress-fill--orange"
+                  :style="{ width: persenStatus(asetStore.jumlahDipinjam) + '%' }"
+                ></div>
+              </div>
+            </div>
+
+            <div class="progress-row">
+              <div class="progress-label-row">
+                <span class="font-semibold" style="color:#0f172a;">Maintenance</span>
+                <span class="font-semibold" style="color:#0f172a;">{{ asetStore.jumlahPerbaikan }} aset</span>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill progress-fill--red"
+                  :style="{ width: persenStatus(asetStore.jumlahPerbaikan) + '%' }"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="asetStore.jumlahPerbaikan > 0" class="maintenance-alert">
+            {{ asetStore.jumlahPerbaikan }} aset sedang dalam perbaikan
+          </div>
+
+          <div v-if="asetRusakRinganBelumDitangani.length > 0" class="rusak-ringan-alert">
+            {{ asetRusakRinganBelumDitangani.length }} aset berstatus kondisi Rusak Ringan
+          </div>
+        </DsCard>
+      </div>
+    </template>
 
     <!-- Modal Popup Tambah Aset -->
     <FormAsetModal
@@ -265,6 +345,7 @@ const peminjamanStore = usePeminjamanStore()
 const { formatTanggal, warnaStatus } = useFormat()
 const { userAktif, bisaKelolaAset } = useAuth()
 
+const isLoading = ref(true)
 const modalTambahAsetTerbuka = ref(false)
 const pesanSukses = ref('')
 
@@ -275,8 +356,11 @@ const tampilNotifKondisiAset = computed(() =>
 
 // 2. Muat data aset dan transaksi peminjaman saat halaman dibuka
 onMounted(() => {
-  asetStore.muatAset()
-  peminjamanStore.muatPeminjaman()
+  setTimeout(() => {
+    asetStore.muatAset()
+    peminjamanStore.muatPeminjaman()
+    isLoading.value = false
+  }, 250)
 })
 
 function bukaModalTambahAset() {
@@ -398,6 +482,111 @@ function persenStatus(jumlah) {
   margin: 4px 0 0 0;
   font-size: 0.85rem;
   color: #64748b;
+}
+
+/* Skeleton Loading Animation */
+.skeleton-box {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skel-stat-card {
+  padding: 18px 20px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-stat-label {
+  width: 82px;
+  height: 13px;
+}
+
+.skeleton-stat-value {
+  width: 54px;
+  height: 28px;
+}
+
+.skeleton-stat-desc {
+  width: 118px;
+  height: 12px;
+}
+
+.skeleton-panel-title {
+  width: 195px;
+  height: 16px;
+}
+
+.skeleton-panel-link {
+  width: 88px;
+  height: 14px;
+}
+
+.skeleton-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.skeleton-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.skeleton-title {
+  width: 130px;
+  height: 13px;
+}
+
+.skeleton-peminjam {
+  width: 110px;
+  height: 13px;
+}
+
+.skeleton-sub {
+  width: 74px;
+  height: 10px;
+}
+
+.skeleton-date {
+  width: 84px;
+  height: 13px;
+}
+
+.skeleton-pill {
+  width: 96px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.skeleton-prog-label {
+  width: 78px;
+  height: 13px;
+}
+
+.skeleton-prog-val {
+  width: 54px;
+  height: 13px;
+}
+
+.skeleton-prog-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .status-pill--blue {
@@ -637,6 +826,16 @@ function persenStatus(jumlah) {
 
   .dash-bottom-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .skel-stat-card {
+    padding: 14px 16px !important;
+  }
+
+  .skeleton-title {
+    width: 105px;
   }
 }
 </style>

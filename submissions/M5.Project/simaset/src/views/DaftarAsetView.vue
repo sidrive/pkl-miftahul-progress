@@ -47,9 +47,44 @@
 
     <!-- Kartu Tabel Data Aset -->
     <DsCard variant="outlined" class="table-card">
-      <!-- State 1: Loading saat pertama buka atau saat menyaring -->
-      <div v-if="isLoading || isFiltering" class="loading-state">
-        <p>{{ isLoading ? 'Memuat daftar aset...' : 'Menyaring data aset...' }}</p>
+      <!-- State 1: Skeleton Loading saat pertama buka atau saat menyaring -->
+      <div v-if="isLoading || isFiltering" class="table-responsive" aria-busy="true">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>KODE</th>
+              <th>NAMA ASET</th>
+              <th>KATEGORI</th>
+              <th>STATUS</th>
+              <th>AKSI</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="n in itemPerHalaman" :key="`skel-aset-${n}`">
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-kode"></span>
+              </td>
+              <td>
+                <div class="aset-item-cell">
+                  <div class="skeleton-box skeleton-thumb"></div>
+                  <div class="skeleton-text-group">
+                    <span class="skeleton-box skeleton-title"></span>
+                    <span class="skeleton-box skeleton-sub"></span>
+                  </div>
+                </div>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-kategori"></span>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-pill"></span>
+              </td>
+              <td class="text-nowrap">
+                <span class="skeleton-box skeleton-aksi"></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <!-- State 2: Empty State Informatif jika hasil kosong -->
@@ -380,6 +415,15 @@ onMounted(() => {
   }, 300)
 })
 
+// Sinkronisasi realtime: otomatis perbarui isi tabel saat data aset/peminjaman berubah dari browser lain
+watch(
+  () => [asetStore.daftarAset, peminjamanStore.daftarPeminjaman],
+  () => {
+    jalankanFilter(true)
+  },
+  { deep: true }
+)
+
 let timerFilter = null
 watch([kataKunci, filterStatus], () => {
   isFiltering.value = true
@@ -445,6 +489,69 @@ function labelStatusItem(item) {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+/* Skeleton Loading Animation */
+.skeleton-box {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-kode {
+  width: 68px;
+  height: 14px;
+}
+
+.skeleton-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.skeleton-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.skeleton-title {
+  width: 155px;
+  height: 14px;
+}
+
+.skeleton-sub {
+  width: 105px;
+  height: 11px;
+}
+
+.skeleton-kategori {
+  width: 82px;
+  height: 14px;
+}
+
+.skeleton-pill {
+  width: 96px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.skeleton-aksi {
+  width: 58px;
+  height: 14px;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .aset-pinjam-meta {
@@ -528,6 +635,18 @@ function labelStatusItem(item) {
   .btn-reset-hp:hover {
     background-color: #e2e8f0;
     color: #0f172a;
+  }
+
+  .skeleton-text-group {
+    min-width: 115px;
+  }
+
+  .skeleton-title {
+    width: 125px;
+  }
+
+  .skeleton-sub {
+    width: 85px;
   }
 }
 </style>

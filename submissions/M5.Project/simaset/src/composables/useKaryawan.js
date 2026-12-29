@@ -1,15 +1,48 @@
 import { ref, computed } from 'vue'
 import { labelRoleTampil } from './useAuth'
+import { supabase } from '../lib/supabase'
 
 // 1. State bersama (Single Source of Truth) agar seluruh halaman membaca data yang sama
 const daftarKaryawan = ref([])
 const sudahDimuat = ref(false)
+const sedangMemuat = ref(false)
+let promiseMuatAktif = null
+let realtimeAktif = false
+let timerSinkron = null
 const ROLE_ADMIN_WAJIB_ADA = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin_karyawan']
 const KEY_COUNTER_KARYAWAN = 'simaset_last_karyawan_id'
 
 function ambilAngkaKodeKaryawan(kode) {
   const angka = parseInt(String(kode || '').replace(/^KRY-/i, ''), 10)
   return !isNaN(angka) && angka > 0 ? angka : 0
+}
+
+// Penerjemah format baris Supabase -> format objek Vue
+function dariBarisSupabase(baris) {
+  const kodeBersih = String(baris.kode || '').trim().toUpperCase()
+  return {
+    kode: kodeBersih,
+    nama: baris.nama || '',
+    alamat: baris.alamat || '',
+    divisi: baris.divisi || '',
+    role: String(baris.role || 'staff').toLowerCase(),
+    email: (baris.email || `${kodeBersih.toLowerCase()}@simaset.id`).trim().toLowerCase(),
+    password: baris.password && baris.password.length >= 6 ? baris.password : '123456'
+  }
+}
+
+// Penerjemah format objek Vue -> format kolom Supabase
+function keBarisSupabase(item) {
+  const kodeBersih = String(item.kode || '').trim().toUpperCase()
+  return {
+    kode: kodeBersih,
+    nama: item.nama || '',
+    alamat: item.alamat || '',
+    divisi: item.divisi || '',
+    role: String(item.role || 'staff').toLowerCase(),
+    email: (item.email || `${kodeBersih.toLowerCase()}@simaset.id`).trim().toLowerCase(),
+    password: item.password && item.password.length >= 6 ? item.password : '123456'
+  }
 }
 
 const dataAwalKaryawan = [
@@ -115,54 +148,95 @@ function perbaruiCounterKaryawan(angkaBaru = 0) {
 }
 
 export function useKaryawan() {
-  // 2. Muat data karyawan dari localStorage + migrasi otomatis akun demo
+  // 2. Muat data karyawan dari Supabase (dengan cache lokal instan & auto-seed jika tabel kosong)
   function muatKaryawan() {
-    const tersimpan = localStorage.getItem('simaset_karyawan')
-    if (tersimpan) {
-      const parsed = JSON.parse(tersimpan)
-      let adaPerubahan = false
-      const hasilMap = parsed.map((k) => {
-        if (!k.password || k.password.length < 6) {
-          adaPerubahan = true
-          return { ...k, password: '123456' }
+    if (daftarKaryawan.value.length === 0) {
+      const tersimpan = localStorage.getItem('simaset_karyawan')
+      if (tersimpan) {
+        try {
+          daftarKaryawan.value = JSON.parse(tersimpan)
+        } catch {
+          daftarKaryawan.value = []
         }
-        return k
-      })
-
-      const sudahAdaAdminKaryawan = hasilMap.some(
-        (k) =>
-          String(k.role || '').toLowerCase() === 'admin_karyawan' ||
-          String(k.email || '').toLowerCase() === 'admin.karyawan@simaset.id'
-      )
-      if (!sudahAdaAdminKaryawan) {
-        const kodeBaru = hasilMap.some((k) => k.kode === 'KRY-07')
-          ? `KRY-${String(hasilMap.length + 1).padStart(2, '0')}`
-          : 'KRY-07'
-        hasilMap.push({
-          kode: kodeBaru,
-          nama: 'Hendra Wijaya',
-          alamat: 'Komp. Tiban Indah Permai Blok C No. 14',
-          divisi: 'Divisi HRD',
-          role: 'admin_karyawan',
-          email: 'admin.karyawan@simaset.id',
-          password: '123456'
-        })
-        adaPerubahan = true
       }
-
-      daftarKaryawan.value = hasilMap
-      if (adaPerubahan) simpanKeStorage()
-    } else {
-      daftarKaryawan.value = dataAwalKaryawan
-      simpanKeStorage()
     }
-    perbaruiCounterKaryawan()
-    sudahDimuat.value = true
+
+    if (promiseMuatAktif) return promiseMuatAktif
+
+    sedangMemuat.value = true
+    promiseMuatAktif = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('karyawan')
+          .select('*')
+          .order('kode', { ascending: true })
+
+        if (error) {
+          console.error('Gagal memuat data karyawan dari Supabase:', error.message)
+          if (daftarKaryawan.value.length === 0) {
+            daftarKaryawan.value = dataAwalKaryawan
+            simpanKeStorage()
+          }
+          return
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          daftarKaryawan.value = data.map(dariBarisSupabase)
+          simpanKeStorage()
+        } else {
+          // Jika tabel karyawan di Supabase masih kosong, isi otomatis dengan dataAwalKaryawan
+          const barisSeed = dataAwalKaryawan.map(keBarisSupabase)
+          const { data: hasilSeed, error: errorSeed } = await supabase
+            .from('karyawan')
+            .insert(barisSeed)
+            .select()
+
+          if (!errorSeed && Array.isArray(hasilSeed)) {
+            daftarKaryawan.value = hasilSeed.map(dariBarisSupabase)
+          } else {
+            if (errorSeed) {
+              console.error('Gagal mengisi data awal karyawan ke Supabase:', errorSeed.message)
+            }
+            daftarKaryawan.value = dataAwalKaryawan
+          }
+          simpanKeStorage()
+        }
+
+        perbaruiCounterKaryawan()
+        sudahDimuat.value = true
+      } finally {
+        sedangMemuat.value = false
+        promiseMuatAktif = null
+      }
+    })()
+
+    return promiseMuatAktif
+  }
+
+  // Pendengar perubahan real-time dari Supabase untuk tabel `karyawan`
+  function aktifkanRealtimeKaryawan() {
+    if (realtimeAktif) return
+    realtimeAktif = true
+
+    supabase
+      .channel('simaset-realtime-karyawan')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'karyawan' },
+        () => {
+          clearTimeout(timerSinkron)
+          timerSinkron = setTimeout(() => {
+            muatKaryawan()
+          }, 250)
+        }
+      )
+      .subscribe()
   }
 
   if (!sudahDimuat.value) {
     muatKaryawan()
   }
+  aktifkanRealtimeKaryawan()
 
   // 3. Helper hitung jumlah pemegang role & cek apakah role admin termasuk wajib ada minimal 1
   const daftarDivisiUnik = computed(() => {
@@ -187,22 +261,34 @@ export function useKaryawan() {
     return `KRY-${String(tertinggi + 1).padStart(2, '0')}`
   }
 
-  // 4. CRUD Karyawan dengan proteksi minimal 1 admin per role
+  // 4. CRUD Karyawan dengan proteksi minimal 1 admin per role + sinkron ke Supabase
   function tambahKaryawan(dataBaru) {
     const kodeBersih = String(dataBaru.kode || '').trim().toUpperCase()
     const emailBersih = (dataBaru.email || `${kodeBersih.toLowerCase()}@simaset.id`)
       .trim()
       .toLowerCase()
 
-    daftarKaryawan.value.push({
+    const itemBaru = {
       ...dataBaru,
       kode: kodeBersih,
+      role: String(dataBaru.role || 'staff').toLowerCase(),
       email: emailBersih,
       password:
         dataBaru.password && dataBaru.password.length >= 6 ? dataBaru.password : '123456'
-    })
+    }
+
+    daftarKaryawan.value.push(itemBaru)
     simpanKeStorage()
     perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(kodeBersih))
+
+    supabase
+      .from('karyawan')
+      .insert([keBarisSupabase(itemBaru)])
+      .then(({ error }) => {
+        if (error) {
+          console.error('Gagal menambah karyawan ke Supabase:', error.message)
+        }
+      })
   }
 
   function ubahKaryawan(kodeLama, dataUpdate) {
@@ -228,14 +314,28 @@ export function useKaryawan() {
       .trim()
       .toLowerCase()
 
-    daftarKaryawan.value[index] = {
+    const itemTerbaru = {
+      ...daftarKaryawan.value[index],
       ...dataUpdate,
       kode: kodeBersih,
       role: roleBaru,
       email: emailBersih
     }
+
+    daftarKaryawan.value[index] = itemTerbaru
     simpanKeStorage()
     perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(kodeBersih))
+
+    supabase
+      .from('karyawan')
+      .update(keBarisSupabase(itemTerbaru))
+      .eq('kode', kodeLama)
+      .then(({ error }) => {
+        if (error) {
+          console.error('Gagal memperbarui karyawan di Supabase:', error.message)
+        }
+      })
+
     return { sukses: true }
   }
 
@@ -254,6 +354,17 @@ export function useKaryawan() {
     perbaruiCounterKaryawan(ambilAngkaKodeKaryawan(target.kode))
     daftarKaryawan.value = daftarKaryawan.value.filter((k) => k.kode !== kode)
     simpanKeStorage()
+
+    supabase
+      .from('karyawan')
+      .delete()
+      .eq('kode', kode)
+      .then(({ error }) => {
+        if (error) {
+          console.error('Gagal menghapus karyawan di Supabase:', error.message)
+        }
+      })
+
     return { sukses: true }
   }
 
