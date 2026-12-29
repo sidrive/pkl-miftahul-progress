@@ -47,8 +47,14 @@
           </div>
 
           <div class="login-action">
-            <DsButton type="submit" variant="primary" size="medium" class="btn-masuk">
-              Masuk
+            <DsButton
+              type="submit"
+              variant="primary"
+              size="medium"
+              class="btn-masuk"
+              :disabled="sedangLogin"
+            >
+              {{ sedangLogin ? 'Memeriksa...' : 'Masuk' }}
             </DsButton>
           </div>
         </form>
@@ -73,12 +79,14 @@ const identitas = ref('')
 const password = ref('')
 const pesanError = ref('')
 const tampilPassword = ref(false)
+const sedangLogin = ref(false)
 
 onMounted(() => {
   muatKaryawan()
 })
 
-function handleLogin() {
+async function handleLogin() {
+  if (sedangLogin.value) return
   pesanError.value = ''
 
   const inputUser = identitas.value.trim()
@@ -101,33 +109,38 @@ function handleLogin() {
     return
   }
 
-  muatKaryawan()
-  const cocok = daftarKaryawan.value.find((k) => {
-    const emailKaryawan = (k.email || `${k.kode.toLowerCase()}@simaset.id`).toLowerCase()
-    return (
-      emailKaryawan === inputUser.toLowerCase() ||
-      k.kode.toLowerCase() === inputUser.toLowerCase()
-    )
-  })
-
-  if (!cocok || (cocok.password || '123456') !== inputPass) {
-    pesanError.value = 'Email / kode karyawan atau password tidak sesuai.'
-    return
-  }
-
-  const roleNormal = cocok.role.toLowerCase()
-  sessionStorage.setItem(
-    'simaset_user',
-    JSON.stringify({
-      kode: cocok.kode,
-      email: cocok.email || `${cocok.kode.toLowerCase()}@simaset.id`,
-      nama: cocok.nama,
-      role: roleNormal,
-      jabatan: `${labelRoleTampil(roleNormal)} - ${cocok.divisi}`
+  sedangLogin.value = true
+  try {
+    await muatKaryawan()
+    const cocok = daftarKaryawan.value.find((k) => {
+      const emailKaryawan = (k.email || `${k.kode.toLowerCase()}@simaset.id`).toLowerCase()
+      return (
+        emailKaryawan === inputUser.toLowerCase() ||
+        k.kode.toLowerCase() === inputUser.toLowerCase()
+      )
     })
-  )
 
-  router.push('/')
+    if (!cocok || (cocok.password || '123456') !== inputPass) {
+      pesanError.value = 'Email / kode karyawan atau password tidak sesuai.'
+      return
+    }
+
+    const roleNormal = cocok.role.toLowerCase()
+    sessionStorage.setItem(
+      'simaset_user',
+      JSON.stringify({
+        kode: cocok.kode,
+        email: cocok.email || `${cocok.kode.toLowerCase()}@simaset.id`,
+        nama: cocok.nama,
+        role: roleNormal,
+        jabatan: `${labelRoleTampil(roleNormal)} - ${cocok.divisi}`
+      })
+    )
+
+    router.push('/')
+  } finally {
+    sedangLogin.value = false
+  }
 }
 </script>
 

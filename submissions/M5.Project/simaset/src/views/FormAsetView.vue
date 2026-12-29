@@ -171,6 +171,7 @@
               type="button"
               variant="danger"
               size="medium"
+              :disabled="sedangMenyimpan || sedangMenghapus"
               @click="konfirmasiHapus"
             >
               Hapus Aset
@@ -182,6 +183,7 @@
               type="button"
               variant="secondary"
               size="medium"
+              :disabled="sedangMenyimpan || sedangMenghapus"
               @click="kembali"
             >
               Batal
@@ -190,10 +192,16 @@
               type="button"
               variant="primary"
               size="medium"
-              :disabled="!formLengkap"
+              :disabled="!formLengkap || sedangMenyimpan || sedangMenghapus"
               @click="simpanForm"
             >
-              {{ isEdit ? "Simpan Perubahan" : "Simpan Aset" }}
+              {{
+                sedangMenyimpan
+                  ? "Menyimpan..."
+                  : isEdit
+                    ? "Simpan Perubahan"
+                    : "Simpan Aset"
+              }}
             </DsButton>
           </div>
         </div>
@@ -220,6 +228,7 @@
             type="button"
             variant="secondary"
             size="medium"
+            :disabled="sedangMenghapus"
             @click="modalHapusTerbuka = false"
           >
             Batal
@@ -228,9 +237,10 @@
             type="button"
             variant="danger"
             size="medium"
+            :disabled="sedangMenghapus"
             @click="eksekusiHapusAset"
           >
-            Ya, Hapus Aset
+            {{ sedangMenghapus ? "Menghapus..." : "Ya, Hapus Aset" }}
           </DsButton>
         </div>
       </DsModal>
@@ -266,7 +276,12 @@ const statusAwal = ref("Tersedia");
 const namaAwal = ref("");
 const pesanError = ref("");
 const modalHapusTerbuka = ref(false);
+const sedangMenyimpan = ref(false);
+const sedangMenghapus = ref(false);
 const hariIni = ambilTanggalHariIniLokal();
+
+const jedaSingkat = (ms = 350) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 // Cek apakah aset lagi dalam siklus peminjaman aktif
 const sedangDipinjam = computed(
@@ -449,6 +464,8 @@ function muatForm() {
   peminjamanStore.muatPeminjaman();
   pesanError.value = "";
   modalHapusTerbuka.value = false;
+  sedangMenyimpan.value = false;
+  sedangMenghapus.value = false;
 
   if (isEdit.value) {
     const dataLama = asetStore.ambilAsetById(route.params.id);
@@ -522,7 +539,8 @@ function sinkronLogMaintenance(asetData, statusSebelumnya) {
 }
 
 // 8. Memeriksa semua isian form lalu menyimpan aset baru atau perubahan ke Pinia Store
-function simpanForm() {
+async function simpanForm() {
+  if (sedangMenyimpan.value || sedangMenghapus.value) return;
   pesanError.value = "";
 
   if (!form.nama.trim()) {
@@ -608,21 +626,26 @@ function simpanForm() {
   form.keterangan = keteranganTrim;
   form.kategori = kategoriFinal;
 
-  if (isEdit.value) {
-    const namaSebelumnya = namaAwal.value;
-    asetStore.ubahAset(idLama, form);
-    peminjamanStore.sinkronkanAset({
-      id: form.id,
-      namaLama: namaSebelumnya,
-      nama: form.nama,
-    });
-    peminjamanStore.muatPeminjaman();
-    sinkronLogMaintenance({ ...form }, statusAwal.value);
-    router.push({ path: `/aset/${form.id}`, query: route.query });
-  } else {
-    asetStore.tambahAset(form);
-    sinkronLogMaintenance({ ...form }, "Tersedia");
-    router.push("/aset");
+  sedangMenyimpan.value = true;
+  try {
+    if (isEdit.value) {
+      const namaSebelumnya = namaAwal.value;
+      await Promise.all([asetStore.ubahAset(idLama, form), jedaSingkat(350)]);
+      peminjamanStore.sinkronkanAset({
+        id: form.id,
+        namaLama: namaSebelumnya,
+        nama: form.nama,
+      });
+      peminjamanStore.muatPeminjaman();
+      sinkronLogMaintenance({ ...form }, statusAwal.value);
+      router.push({ path: `/aset/${form.id}`, query: route.query });
+    } else {
+      await Promise.all([asetStore.tambahAset(form), jedaSingkat(350)]);
+      sinkronLogMaintenance({ ...form }, "Tersedia");
+      router.push("/aset");
+    }
+  } finally {
+    sedangMenyimpan.value = false;
   }
 }
 
@@ -641,10 +664,16 @@ function konfirmasiHapus() {
 }
 
 // 10. Menjalankan penghapusan aset setelah dikonfirmasi melalui DsModal
-function eksekusiHapusAset() {
-  asetStore.hapusAset(form.id);
-  modalHapusTerbuka.value = false;
-  router.push("/aset");
+async function eksekusiHapusAset() {
+  if (sedangMenghapus.value) return;
+  sedangMenghapus.value = true;
+  try {
+    await Promise.all([asetStore.hapusAset(form.id), jedaSingkat(350)]);
+    modalHapusTerbuka.value = false;
+    router.push("/aset");
+  } finally {
+    sedangMenghapus.value = false;
+  }
 }
 </script>
 
