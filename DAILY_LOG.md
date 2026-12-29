@@ -3704,3 +3704,37 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   - [x] memperbarui `src/views/DetailAsetView.vue` dengan indikator peringatan `(Melewati Estimasi)` pada banner status & tabel riwayat, serta menambahkan tombol dan modal **Perpanjang Durasi** di samping tombol **Selesai Perbaikan**
 - **Kesulitan:** ---
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-29
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T2 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** saya lanjut migrasi aplikasi `SIMASET` di branch `M6-W3/eksperimen-supabase` dari yang awalnya pakai `localStorage` sekarang full pakai database `Supabase` (Database 1 / sandbox):
+  - [x] buat branch baru dengan nama `M6-W3/eksperimen-supabase` untuk migrasi dan polish aplikasi `simaset` ini.
+  - [x] buat 4 tabel inti di `Supabase` (`aset`, `karyawan`, `peminjaman`, dan `perbaikan`) lengkap dengan konfigurasi akses API (`UNRESTRICTED`) serta mengaktifkan `Realtime` supaya tabel auto-refresh saat ada transaksi baru
+  - [x] memisahkan tabel `perbaikan` tersendiri dari tabel `peminjaman` supaya data transaksi pinjam-kembali karyawan dan riwayat maintenance barang rusak/selesai lebih rapi dan jelas
+  - [x] ubah `src/stores/asetStore.js` untuk menghubungkan CRUD aset (`tambah`, `edit`, `hapus`) dan *auto-seed* data awal ke tabel `aset` di `Supabase`
+  - [x] perbaiki `src/components/FormAsetModal.vue` dengan mengunci (`disabled`) input `Kode Aset` saat tambah maupun edit aset agar penomoran `AST-xxx` otomatis dan tidak bisa diubah manual
+  - [x] ubah `src/composables/useKaryawan.js` agar data karyawan, proteksi role admin, dan validasi login langsung membaca & menyimpan ke tabel `karyawan` di `Supabase`
+  - [x] ubah `src/stores/peminjamanStore.js` agar transaksi peminjaman/pengembalian tersinkron ke tabel `peminjaman`, sedangkan alur mulai perbaikan, perpanjang durasi, dan selesai perbaikan tersinkron ke tabel `perbaikan`
+- **Kesulitan:**
+  - Sempat terbaca data & counter lama dari `localStorage` sehingga kode aset loncat ke `AST-020` dan muncul riwayat lama; sudah diatasi dengan membersihkan (`Clear`) `localStorage` dan `sessionStorage` di browser sehingga kode kembali urut ke `AST-007`.
+  - Saat membuat tabel `peminjaman` sempat terlewat kolom `kode_peminjam` dan muncul error `401 permission denied` setelah dibuat ulang lewat `SQL Editor`; sudah diatasi dengan menjalankan `GRANT ALL` untuk role API dan menonaktifkan RLS.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T2.1 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** saya polish lagi aplikasi `simaset` setelah migrasi ke `database`, jadi yang saya polish dan saya temukan itu adalah:
+  1. menambahkan *loading state* seragam (`350 ms`) pada seluruh tombol aksi simpan, peminjaman, pengembalian, maintenance, dan hapus data biar feedback proses lebih konsisten.
+  2. ngunci tombol waktu proses berlangsung (*disabled* + label status seperti `Menyimpan...`, `Memproses...`, `Menghapus...`) untuk mencegah *double-click* / *double-submit* di 5 komponen utama (`FormAsetView.vue`, `ModulPeminjamanAdmin.vue`, `RiwayatPeminjamanView.vue`, `DetailAsetView.vue`, dan `DataKaryawanView.vue`) tanpa mengubah UI maupun alur sistem.
+  3. memasang animasi *skeleton loading* yang responsif di `DashboardView.vue` dan `ModulPeminjamanAdmin.vue` (tetap pakai komponen *reusable* `DsCard`, `DsButton`, `DsStatCard`, `DsInput`, `DsSelect`, `DsComboBox`, dan `DsModal`) tanpa mengubah tampilan maupun alur sistem.
+  4. mengecek sinkronisasi *realtime* di `asetStore.js`, `peminjamanStore.js`, dan `useKaryawan.js` (udah aktif via *channel* Supabase Realtime untuk tabel `aset`, `peminjaman`, `perbaikan`, dan `karyawan` supaya angka statistik, *banner*, serta daftar tetap nyambung antar browser).
+  5. melakukan pull ke branch main hasil dari coba migrasi ke database tadi.
+- **Kesulitan:** waktu saya coba aplikasi simaset ini ada beberapa hal yang harus di polish dan di fix bug nya, sedikit susah untuk menemukan nya karna ini bug nya bukan bug yang terlalu nampak secara visual. memastikan *skeleton loading* gak bentrok sama *layout* responsif *mobile* dan memverifikasi *state computed* di dashboard tetap membaca *store* yang sama tanpa duplikasi *listener*.
+<!-- ENTRY END -->
