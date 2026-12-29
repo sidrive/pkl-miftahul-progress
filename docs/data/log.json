@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-29",
+    "task": "M6.W3.T2.1",
+    "status": "done",
+    "capaian": "saya polish lagi aplikasi `simaset` setelah migrasi ke `database`, jadi yang saya polish dan saya temukan itu adalah:",
+    "kesulitan": "waktu saya coba aplikasi simaset ini ada beberapa hal yang harus di polish dan di fix bug nya, sedikit susah untuk menemukan nya karna ini bug nya bukan bug yang terlalu nampak secara visual. memastikan *skeleton loading* gak bentrok sama *layout* responsif *mobile* dan memverifikasi *state computed* di dashboard tetap membaca *store* yang sama tanpa duplikasi *listener*."
+  },
+  {
+    "date": "2026-12-29",
+    "task": "M6.W3.T2",
+    "status": "done",
+    "capaian": "saya lanjut migrasi aplikasi `SIMASET` di branch `M6-W3/eksperimen-supabase` dari yang awalnya pakai `localStorage` sekarang full pakai database `Supabase` (Database 1 / sandbox):",
+    "kesulitan": "- Sempat terbaca data & counter lama dari `localStorage` sehingga kode aset loncat ke `AST-020` dan muncul riwayat lama; sudah diatasi dengan membersihkan (`Clear`) `localStorage` dan `sessionStorage` di browser sehingga kode kembali urut ke `AST-007`."
+  },
+  {
     "date": "2026-12-28",
     "task": "M6.W3.T1.1",
     "status": "done",
