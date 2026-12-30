@@ -974,6 +974,23 @@ watch(
   }
 )
 
+// Tolak otomatis jika picker iOS/browser memilih estimasi kembali sebelum tanggal pinjam
+watch(
+  () => formPinjam.estimasiKembali,
+  (nilaiBaru) => {
+    if (!nilaiBaru) return
+    const batasMinimal = formPinjam.tglPinjam || ambilTanggalHariIniLokal()
+    if (nilaiBaru < batasMinimal) {
+      formPinjam.estimasiKembali = ''
+      errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    } else if (
+      errorModal.value === 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    ) {
+      errorModal.value = ''
+    }
+  }
+)
+
 const transaksiTersaring = computed(() => {
   const query = kataKunci.value.trim().toLowerCase()
   return peminjamanStore.daftarPeminjaman.filter((item) => {

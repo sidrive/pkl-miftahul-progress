@@ -568,6 +568,7 @@ function handleLogout() {
 .sidebar {
   width: 250px;
   height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   background-color: #0f172a;
@@ -577,7 +578,7 @@ function handleLogout() {
   padding: 20px 16px;
   flex-shrink: 0;
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow: hidden;
   z-index: 50;
 }
 
@@ -587,6 +588,7 @@ function handleLogout() {
   gap: 12px;
   padding-bottom: 20px;
   border-bottom: 1px solid #1e293b;
+  flex-shrink: 0;
 }
 
 .brand-logo {
@@ -643,6 +645,7 @@ function handleLogout() {
   color: #64748b;
   letter-spacing: 0.8px;
   margin: 20px 0 8px 12px;
+  flex-shrink: 0;
 }
 
 .sidebar-nav {
@@ -650,6 +653,8 @@ function handleLogout() {
   flex-direction: column;
   gap: 6px;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .nav-item {
@@ -707,6 +712,7 @@ function handleLogout() {
 .sidebar-footer {
   padding-top: 16px;
   border-top: 1px solid #1e293b;
+  flex-shrink: 0;
 }
 
 .user-card {
@@ -1070,6 +1076,9 @@ function handleLogout() {
     bottom: 0;
     width: 260px;
     height: 100vh;
+    height: 100dvh;
+    max-height: 100%;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-100%);
     transition: transform 0.25s ease;
     box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);

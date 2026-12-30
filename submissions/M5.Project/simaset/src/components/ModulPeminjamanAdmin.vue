@@ -13,10 +13,21 @@
       </div>
 
       <div class="modul-header-actions">
-        <DsButton variant="secondary" size="medium" @click="router.push('/riwayat')">
+        <DsButton variant="secondary" size="small" @click="bukaScannerUtama">
+          Scan QR
+        </DsButton>
+        <DsButton variant="secondary" size="small" @click="bukaModalCekKaryawan">
+          Cek Kuota
+        </DsButton>
+        <DsButton variant="secondary" size="small" @click="router.push('/riwayat')">
           Riwayat Lengkap ({{ peminjamanStore.daftarPeminjaman.length }})
         </DsButton>
-        <DsButton variant="primary" size="medium" @click="bukaModalPinjam()">
+        <DsButton
+          variant="primary"
+          size="medium"
+          class="btn-catat-utama"
+          @click="bukaModalPinjam()"
+        >
           + Catat Peminjaman
         </DsButton>
       </div>
@@ -29,6 +40,15 @@
       style="border-radius:8px; padding:10px 14px;"
     >
       {{ pesanSukses }}
+    </div>
+
+    <!-- Notifikasi Peringatan Hasil Scan QR -->
+    <div
+      v-if="pesanPeringatanScan"
+      class="alert-error"
+      style="margin-bottom:0;"
+    >
+      {{ pesanPeringatanScan }}
     </div>
 
     <!-- State: Skeleton Loading Saat Pertama Buka -->
@@ -326,10 +346,33 @@
     <DsModal
       v-model="modalPinjamTerbuka"
       title="Catat Peminjaman Aset"
-      subtitle="Pilih aset tersedia dan karyawan terdaftar (maksimal 2 aset aktif per karyawan)"
+      subtitle="Pilih atau scan QR aset tersedia dan karyawan terdaftar (maksimal 2 aset aktif)"
     >
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
+
+        <!-- Bar Tombol Scan Cepat di Dalam Form Peminjaman -->
+        <div class="qr-quick-bar">
+          <span class="qr-quick-label">Isi otomatis via QR:</span>
+          <div class="qr-quick-buttons">
+            <DsButton
+              type="button"
+              variant="secondary"
+              size="small"
+              @click="bukaScannerForm('aset')"
+            >
+              Scan QR Aset
+            </DsButton>
+            <DsButton
+              type="button"
+              variant="secondary"
+              size="small"
+              @click="bukaScannerForm('karyawan')"
+            >
+              Scan QR Karyawan
+            </DsButton>
+          </div>
+        </div>
 
         <!-- Pilih Aset menggunakan DsComboBox -->
         <DsComboBox
@@ -580,6 +623,147 @@
         </div>
       </form>
     </DsModal>
+
+    <!-- MODAL 3: Cek Kuota & Riwayat Peminjaman Karyawan / Barang -->
+    <DsModal
+      v-model="modalCekKaryawanTerbuka"
+      title="Cek Kuota & Riwayat Peminjaman"
+      subtitle="Cari karyawan atau lacak barang yang sedang dan pernah dipinjam"
+    >
+      <div class="form-stack">
+        <!-- Baris Atas: Kolom Pencarian + Tombol Tutup di Bagian Atas -->
+        <div class="cek-top-bar">
+          <div class="cek-top-search">
+            <DsInput
+              v-model="cariCekKaryawan"
+              placeholder="Cari nama, divisi, atau nama/kode aset . . ."
+            />
+          </div>
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="small"
+            @click="modalCekKaryawanTerbuka = false"
+          >
+            Tutup
+          </DsButton>
+        </div>
+
+        <div class="cek-summary-bar">
+          <span>
+            Menampilkan <strong>{{ daftarCekKaryawanTersaring.length }}</strong> dari {{ daftarKaryawan.length }} karyawan
+          </span>
+          <span v-if="cariCekKaryawan.trim()" class="cek-filter-tag">
+            Filter: "{{ cariCekKaryawan.trim() }}"
+          </span>
+        </div>
+
+        <div v-if="daftarCekKaryawanTersaring.length === 0" class="loading-state" style="padding:24px 16px;">
+          <p class="font-semibold" style="color:#0f172a; margin:0 0 4px 0;">
+            Data tidak ditemukan
+          </p>
+          <p style="margin:0; font-size:0.8rem;">
+            Tidak ada karyawan maupun riwayat peminjaman barang yang cocok dengan "{{ cariCekKaryawan.trim() }}".
+          </p>
+        </div>
+
+        <div v-else class="cek-karyawan-list">
+          <div
+            v-for="item in daftarCekKaryawanTersaring"
+            :key="item.karyawan.kode"
+            class="cek-karyawan-card"
+          >
+            <div class="cek-karyawan-head">
+              <div class="cek-karyawan-identitas">
+                <div class="cek-karyawan-title-row">
+                  <span class="cek-karyawan-nama">{{ item.karyawan.nama }}</span>
+                  <span class="cek-karyawan-kode">{{ item.karyawan.kode }}</span>
+                  <span
+                    :class="[
+                      'quota-mini-pill',
+                      item.kuota.penuh
+                        ? 'quota-mini-pill--full'
+                        : item.kuota.jumlahAktif > 0
+                          ? 'quota-mini-pill--warn'
+                          : 'quota-mini-pill--ok'
+                    ]"
+                  >
+                    {{
+                      item.kuota.penuh
+                        ? `Penuh ${item.kuota.jumlahAktif}/${item.kuota.batas}`
+                        : `${item.kuota.jumlahAktif}/${item.kuota.batas} aktif`
+                    }}
+                  </span>
+                </div>
+                <div class="cek-karyawan-meta">
+                  {{ item.karyawan.divisi }} &bull; Total {{ item.totalTransaksi }} transaksi peminjaman
+                </div>
+              </div>
+
+              <div class="cek-karyawan-actions">
+                <button
+                  type="button"
+                  class="action-link"
+                  @click="bukaDetailDariCek(item.karyawan.kode)"
+                >
+                  Histori
+                </button>
+                <button
+                  v-if="!item.kuota.penuh && daftarAsetTersedia.length > 0"
+                  type="button"
+                  class="btn-pinjam-cepat"
+                  @click="pinjamkanKeKaryawanDariCek(item.karyawan)"
+                >
+                  Pinjamkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Daftar Barang yang Sedang Dipinjam Karyawan Ini -->
+            <div v-if="item.sedangDipinjam.length > 0" class="cek-barang-group">
+              <span class="cek-barang-label cek-barang-label--aktif">Sedang dipinjam:</span>
+              <div class="cek-barang-chips">
+                <span
+                  v-for="pinjam in item.sedangDipinjam"
+                  :key="pinjam.id"
+                  class="cek-chip cek-chip--aktif"
+                >
+                  {{ pinjam.namaAset }} ({{ pinjam.kodeAset }})
+                </span>
+              </div>
+            </div>
+
+            <!-- Daftar Barang yang Pernah Dipinjam & Sudah Dikembalikan -->
+            <div v-if="item.pernahDipinjam.length > 0" class="cek-barang-group">
+              <span class="cek-barang-label">Pernah dipinjam:</span>
+              <div class="cek-barang-chips">
+                <span
+                  v-for="riwayat in item.pernahDipinjam"
+                  :key="riwayat.id"
+                  class="cek-chip cek-chip--selesai"
+                >
+                  {{ riwayat.namaAset }} ({{ riwayat.kodeAset }})
+                </span>
+              </div>
+            </div>
+
+            <div
+              v-if="item.sedangDipinjam.length === 0 && item.pernahDipinjam.length === 0"
+              class="cek-barang-kosong"
+            >
+              Belum pernah meminjam aset perusahaan.
+            </div>
+          </div>
+        </div>
+      </div>
+    </DsModal>
+
+    <!-- MODAL 4: Scanner QR (Kamera & Upload Gambar PNG/JPG) -->
+    <QrScannerModal
+      v-model="modalScannerTerbuka"
+      :target-jenis="targetScanQr"
+      @scanned="tanganiHasilScanQr"
+    />
   </div>
 </template>
 
@@ -597,6 +781,7 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsComboBox from '../components/Ds/DsComboBox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
+import QrScannerModal from '../components/QrScannerModal.vue'
 
 // 1. Inisialisasi router, store, & composables
 const router = useRouter()
@@ -689,14 +874,192 @@ function bukaProfilKaryawan(item) {
   })
 }
 
+// 3B. Modal Cek Kuota & Riwayat Peminjaman (Cari Karyawan maupun Nama/Kode Barang)
+const modalCekKaryawanTerbuka = ref(false)
+const cariCekKaryawan = ref('')
+
+function apakahTransaksiMilikKaryawan(trx, karyawanItem) {
+  if (!trx || !karyawanItem) return false
+  if (trx.isMaintenance || trx.status === 'Maintenance' || trx.kodePeminjam === 'MAINTENANCE') {
+    return false
+  }
+  const kodeTrx = String(trx.kodePeminjam || '').trim().toUpperCase()
+  const kodeKaryawan = String(karyawanItem.kode || '').trim().toUpperCase()
+  if (kodeTrx && kodeTrx !== '-' && kodeTrx !== 'MANUAL') {
+    return kodeTrx === kodeKaryawan
+  }
+  return (
+    String(trx.namaPeminjam || '').trim().toLowerCase() ===
+    String(karyawanItem.nama || '').trim().toLowerCase()
+  )
+}
+
+const daftarRingkasanKaryawan = computed(() =>
+  daftarKaryawan.value.map((k) => {
+    const transaksiKaryawan = peminjamanStore.daftarPeminjaman.filter((trx) =>
+      apakahTransaksiMilikKaryawan(trx, k)
+    )
+    const sedangDipinjam = transaksiKaryawan.filter((trx) => trx.status === 'Dipinjamkan')
+    const pernahDipinjam = transaksiKaryawan.filter((trx) => trx.status === 'Dikembalikan')
+    const kuota = peminjamanStore.cekKuotaKaryawan(k.kode, k.nama)
+
+    return {
+      karyawan: k,
+      kuota,
+      sedangDipinjam,
+      pernahDipinjam,
+      totalTransaksi: transaksiKaryawan.length
+    }
+  })
+)
+
+const daftarCekKaryawanTersaring = computed(() => {
+  const q = cariCekKaryawan.value.trim().toLowerCase()
+  if (!q) return daftarRingkasanKaryawan.value
+
+  return daftarRingkasanKaryawan.value.filter((item) => {
+    const cocokKaryawan =
+      item.karyawan.nama.toLowerCase().includes(q) ||
+      item.karyawan.kode.toLowerCase().includes(q) ||
+      String(item.karyawan.divisi || '').toLowerCase().includes(q)
+
+    const cocokBarangAktif = item.sedangDipinjam.some(
+      (trx) =>
+        String(trx.namaAset || '').toLowerCase().includes(q) ||
+        String(trx.kodeAset || '').toLowerCase().includes(q)
+    )
+
+    const cocokBarangRiwayat = item.pernahDipinjam.some(
+      (trx) =>
+        String(trx.namaAset || '').toLowerCase().includes(q) ||
+        String(trx.kodeAset || '').toLowerCase().includes(q)
+    )
+
+    return cocokKaryawan || cocokBarangAktif || cocokBarangRiwayat
+  })
+})
+
+function bukaModalCekKaryawan() {
+  cariCekKaryawan.value = ''
+  modalCekKaryawanTerbuka.value = true
+}
+
+function bukaDetailDariCek(kodeKaryawan) {
+  if (!kodeKaryawan) return
+  modalCekKaryawanTerbuka.value = false
+  router.push({
+    path: `/karyawan/${kodeKaryawan}`,
+    query: { from: 'modul-pinjam' }
+  })
+}
+
+function pinjamkanKeKaryawanDariCek(karyawanItem) {
+  modalCekKaryawanTerbuka.value = false
+  bukaModalPinjam(null, karyawanItem)
+}
+
 // 4. State & logika Modal Catat Peminjaman + Modal Pengembalian
 const pesanSukses = ref('')
+const pesanPeringatanScan = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
 const sedangMenyimpan = ref(false)
 const sedangMengembalikan = ref(false)
+
+// State Scanner QR ('utama' = dari tombol header, 'form' = dari dalam modal peminjaman)
+const modalScannerTerbuka = ref(false)
+const sumberScan = ref('utama')
+const targetScanQr = ref('semua')
+
+function bukaScannerUtama() {
+  pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
+  sumberScan.value = 'utama'
+  targetScanQr.value = 'semua'
+  modalScannerTerbuka.value = true
+}
+
+function bukaScannerForm(jenisTarget) {
+  errorModal.value = ''
+  sumberScan.value = 'form'
+  targetScanQr.value = jenisTarget
+  modalScannerTerbuka.value = true
+}
+
+function tanganiHasilScanQr(hasil) {
+  // Mode 1: Scan dari dalam Modal Catat Peminjaman (mengisi field aset atau karyawan)
+  if (sumberScan.value === 'form') {
+    if (hasil.jenis === 'aset') {
+      const asetCocok = asetStore.ambilAsetById(hasil.kode)
+      if (!asetCocok) {
+        errorModal.value = `Aset dengan kode ${hasil.kode} tidak ditemukan di inventaris.`
+        return
+      }
+      if (asetCocok.status !== 'Tersedia') {
+        errorModal.value = `Aset ${asetCocok.nama} (${asetCocok.id}) sedang berstatus ${asetCocok.status} sehingga tidak bisa dipinjamkan.`
+        return
+      }
+      pilihAset(asetCocok)
+      errorModal.value = ''
+      return
+    }
+
+    if (hasil.jenis === 'karyawan') {
+      const karyawanCocok = daftarKaryawan.value.find(
+        (k) => String(k.kode || '').trim().toUpperCase() === hasil.kode
+      )
+      if (!karyawanCocok) {
+        errorModal.value = `Karyawan dengan kode ${hasil.kode} tidak ditemukan.`
+        return
+      }
+      pilihKaryawan(karyawanCocok)
+      errorModal.value = ''
+    }
+    return
+  }
+
+  // Mode 2: Scan dari Header Utama Modul Peminjaman
+  if (hasil.jenis === 'aset') {
+    const asetCocok = asetStore.ambilAsetById(hasil.kode)
+    if (!asetCocok) {
+      pesanPeringatanScan.value = `Aset dengan kode ${hasil.kode} tidak ditemukan di sistem.`
+      return
+    }
+
+    if (asetCocok.status === 'Tersedia') {
+      bukaModalPinjam(asetCocok)
+      return
+    }
+
+    if (asetCocok.status === 'Dipinjam') {
+      const trxAktif = daftarSedangDipinjam.value.find(
+        (t) => String(t.kodeAset || '').trim().toUpperCase() === asetCocok.id.toUpperCase()
+      )
+      if (trxAktif) {
+        bukaModalKembali(trxAktif)
+      } else {
+        pesanPeringatanScan.value = `Aset ${asetCocok.nama} (${asetCocok.id}) berstatus Dipinjam, namun transaksi aktifnya tidak ditemukan.`
+      }
+      return
+    }
+
+    pesanPeringatanScan.value = `Aset ${asetCocok.nama} (${asetCocok.id}) saat ini sedang dalam status Perbaikan / Maintenance.`
+    return
+  }
+
+  if (hasil.jenis === 'karyawan') {
+    const karyawanCocok = daftarKaryawan.value.find(
+      (k) => String(k.kode || '').trim().toUpperCase() === hasil.kode
+    )
+    if (!karyawanCocok) {
+      pesanPeringatanScan.value = `Karyawan dengan kode ${hasil.kode} tidak ditemukan di sistem.`
+      return
+    }
+    bukaModalPinjam(null, karyawanCocok)
+  }
+}
 
 const jedaSingkat = (ms = 350) =>
   new Promise((resolve) => setTimeout(resolve, ms))
@@ -912,17 +1275,35 @@ watch(
   }
 )
 
-// Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset yang diklik)
-function bukaModalPinjam(asetAwal = null) {
+// Tolak otomatis jika picker iOS/browser memilih estimasi kembali sebelum tanggal pinjam
+watch(
+  () => formPinjam.estimasiKembali,
+  (nilaiBaru) => {
+    if (!nilaiBaru) return
+    const batasMinimal = formPinjam.tglPinjam || ambilTanggalHariIniLokal()
+    if (nilaiBaru < batasMinimal) {
+      formPinjam.estimasiKembali = ''
+      errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    } else if (
+      errorModal.value === 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    ) {
+      errorModal.value = ''
+    }
+  }
+)
+
+// Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset / karyawan yang diklik)
+function bukaModalPinjam(asetAwal = null, karyawanAwal = null) {
   errorModal.value = ''
   pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
   sedangMenyimpan.value = false
   Object.assign(formPinjam, {
     inputAset: asetAwal ? `${asetAwal.id} - ${asetAwal.nama}` : '',
     kodeAset: asetAwal ? asetAwal.id : '',
-    namaPeminjam: '',
-    kodeKaryawan: '',
-    divisi: '',
+    namaPeminjam: karyawanAwal ? `${karyawanAwal.nama} (${karyawanAwal.kode})` : '',
+    kodeKaryawan: karyawanAwal ? karyawanAwal.kode : '',
+    divisi: karyawanAwal ? karyawanAwal.divisi : '',
     tglPinjam: ambilTanggalHariIniLokal(),
     estimasiKembali: '',
     keperluan: ''
@@ -1004,6 +1385,7 @@ async function simpanPeminjaman() {
 // Membuka modal konfirmasi pengembalian untuk transaksi yang dipilih
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
   sedangMengembalikan.value = false
   transaksiDipilih.value = transaksi
   const asetTerkait = asetStore.ambilAsetById(transaksi.kodeAset)
@@ -1089,7 +1471,33 @@ async function simpanPengembalian() {
 .modul-header-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Bar Tombol Scan QR Cepat di dalam Modal Catat Peminjaman */
+.qr-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.qr-quick-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.qr-quick-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1426,6 +1834,146 @@ async function simpanPengembalian() {
   gap: 4px;
 }
 
+/* Modal Cek Kuota & Riwayat Karyawan / Barang */
+.cek-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cek-top-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.cek-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.cek-filter-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.cek-karyawan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cek-karyawan-card {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cek-karyawan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cek-karyawan-identitas {
+  min-width: 0;
+}
+
+.cek-karyawan-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cek-karyawan-nama {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cek-karyawan-kode {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.cek-karyawan-meta {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.cek-karyawan-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cek-barang-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cek-barang-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.cek-barang-label--aktif {
+  color: #b45309;
+}
+
+.cek-barang-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cek-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.cek-chip--aktif {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.cek-chip--selesai {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.cek-barang-kosong {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
 /* Isi Slot Item DsComboBox */
 .combo-item-main {
   display: flex;
@@ -1557,11 +2105,19 @@ async function simpanPengembalian() {
   }
 
   .modul-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     width: 100%;
   }
 
   .modul-header-actions :deep(button) {
-    flex: 1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .modul-header-actions .btn-catat-utama {
+    grid-column: 1 / -1;
   }
 
   .panel-head {

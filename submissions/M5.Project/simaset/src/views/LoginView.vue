@@ -1,5 +1,28 @@
 <template>
   <div class="login-page">
+    <!-- Lapisan Animasi Gelembung Glassmorphism Interaktif -->
+    <div class="bubble-stage" aria-hidden="true">
+      <div
+        v-for="bubble in daftarGelembung"
+        :key="bubble.uid"
+        :class="['bubble-riser', { 'bubble-riser--desktop-only': bubble.desktopOnly }]"
+        :style="{
+          left: `${bubble.left}%`,
+          width: `${bubble.size}px`,
+          height: `${bubble.size}px`,
+          animationDuration: `${bubble.duration}s`,
+          animationDelay: `${bubble.delay}s`
+        }"
+      >
+        <button
+          type="button"
+          tabindex="-1"
+          :class="['bubble-orb', { 'bubble-orb--popped': bubble.popped }]"
+          @click="pecahkanGelembung(bubble)"
+        ></button>
+      </div>
+    </div>
+
     <div class="login-container">
       <!-- Brand Header SIMASET -->
       <div class="login-brand">
@@ -64,7 +87,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useKaryawan } from '../composables/useKaryawan'
 import { labelRoleTampil } from '../composables/useAuth'
@@ -81,8 +104,49 @@ const pesanError = ref('')
 const tampilPassword = ref(false)
 const sedangLogin = ref(false)
 
+// Konfigurasi gelembung air glassmorphism (sebagian besar menyebar di sisi kiri & kanan)
+const daftarGelembung = ref([
+  { id: 1, uid: 'b-1-0', left: 6, size: 54, duration: 15, delay: -2, popped: false, desktopOnly: false },
+  { id: 2, uid: 'b-2-0', left: 14, size: 28, duration: 11, delay: -6, popped: false, desktopOnly: false },
+  { id: 3, uid: 'b-3-0', left: 22, size: 72, duration: 19, delay: -9, popped: false, desktopOnly: true },
+  { id: 4, uid: 'b-4-0', left: 30, size: 36, duration: 13, delay: -4, popped: false, desktopOnly: false },
+  { id: 5, uid: 'b-5-0', left: 42, size: 24, duration: 12, delay: -8, popped: false, desktopOnly: true },
+  { id: 6, uid: 'b-6-0', left: 58, size: 30, duration: 14, delay: -3, popped: false, desktopOnly: true },
+  { id: 7, uid: 'b-7-0', left: 69, size: 64, duration: 18, delay: -11, popped: false, desktopOnly: false },
+  { id: 8, uid: 'b-8-0', left: 78, size: 32, duration: 12, delay: -5, popped: false, desktopOnly: false },
+  { id: 9, uid: 'b-9-0', left: 86, size: 78, duration: 21, delay: -14, popped: false, desktopOnly: true },
+  { id: 10, uid: 'b-10-0', left: 92, size: 42, duration: 14, delay: -1, popped: false, desktopOnly: false },
+  { id: 11, uid: 'b-11-0', left: 10, size: 22, duration: 10, delay: -7, popped: false, desktopOnly: false },
+  { id: 12, uid: 'b-12-0', left: 82, size: 26, duration: 11, delay: -9, popped: false, desktopOnly: false }
+])
+
+const daftarTimerPop = new Set()
+
+function pecahkanGelembung(bubble) {
+  if (bubble.popped) return
+  bubble.popped = true
+
+  // Setelah animasi meletup selesai, munculkan kembali gelembung baru dari dasar layar
+  const timer = setTimeout(() => {
+    daftarTimerPop.delete(timer)
+    const geserPosisi = Math.floor(Math.random() * 14) - 7
+    const posisiBaru = Math.min(93, Math.max(4, bubble.left + geserPosisi))
+    bubble.left = posisiBaru
+    bubble.delay = 0
+    bubble.popped = false
+    bubble.uid = `b-${bubble.id}-${Date.now()}`
+  }, 420)
+
+  daftarTimerPop.add(timer)
+}
+
 onMounted(() => {
   muatKaryawan()
+})
+
+onUnmounted(() => {
+  daftarTimerPop.forEach((timer) => clearTimeout(timer))
+  daftarTimerPop.clear()
 })
 
 async function handleLogin() {
@@ -146,16 +210,128 @@ async function handleLogin() {
 
 <style scoped>
 .login-page {
+  position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #0b162c;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
   box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Lapisan Gelembung Glassmorphism */
+.bubble-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.bubble-riser {
+  position: absolute;
+  bottom: -110px;
+  pointer-events: none;
+  animation-name: bubbleRise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.bubble-orb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(
+    circle at 30% 28%,
+    rgba(147, 197, 253, 0.32) 0%,
+    rgba(59, 130, 246, 0.14) 48%,
+    rgba(37, 99, 235, 0.06) 78%,
+    rgba(191, 219, 254, 0.24) 100%
+  );
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  box-shadow:
+    inset 0 0 14px rgba(191, 219, 254, 0.22),
+    0 6px 18px rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Pantulan cahaya kecil khas gelembung air */
+.bubble-orb::before {
+  content: '';
+  position: absolute;
+  top: 17%;
+  left: 21%;
+  width: 24%;
+  height: 16%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.48);
+  transform: rotate(-32deg);
+  pointer-events: none;
+}
+
+.bubble-orb:hover {
+  border-color: rgba(191, 219, 254, 0.58);
+  box-shadow:
+    inset 0 0 18px rgba(191, 219, 254, 0.35),
+    0 0 16px rgba(59, 130, 246, 0.28);
+}
+
+.bubble-orb--popped {
+  pointer-events: none;
+  animation: bubblePop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes bubbleRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  35% {
+    transform: translate3d(14px, -38vh, 0) scale(1);
+  }
+  70% {
+    transform: translate3d(-14px, -78vh, 0) scale(1.03);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(8px, -118vh, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes bubblePop {
+  0% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  55% {
+    transform: scale(1.42);
+    opacity: 0.55;
+    border-color: rgba(224, 242, 254, 0.85);
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
 }
 
 .login-container {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 400px;
   display: flex;
@@ -272,6 +448,14 @@ async function handleLogin() {
 }
 
 @media (max-width: 480px) {
+  .bubble-riser--desktop-only {
+    display: none;
+  }
+
+  .bubble-orb {
+    transform: scale(0.8);
+  }
+
   .login-card-header {
     padding: 20px 18px 14px 18px;
   }
