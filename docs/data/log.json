@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-30",
+    "task": "M6.W3.T2.3",
+    "status": "done",
+    "capaian": "saya membuat sistem QR Code lengkap (generator & scanner) pada aplikasi `simaset` sekaligus memperbaiki validasi input tanggal estimasi di form peminjaman dan perbaikan aset, detail yang udah saya kerjakan:",
+    "kesulitan": "- Date picker bawaan iOS Safari tetap mengizinkan pengguna memilih tanggal sebelum hari ini / tanggal pinjam meskipun atribut `:min` udah dipasang di `<input type=\"date\">`, sehingga perlu ditambah penjagaan `watch` di tiga file form (`ModulPeminjamanAdmin.vue`, `DetailAsetView.vue`, dan `RiwayatPeminjamanView.vue`), tetapi emang bawaan dari IOS nya jadi emang ga bisa di kunci, sedangkan di Android bisa."
+  },
+  {
+    "date": "2026-12-30",
+    "task": "M6.W3.T2.2",
+    "status": "done",
+    "capaian": "saya mengupdate aplikasi `simaset` khususnya pada halaman / role `admin peminjaman` dengan menambahin fitur **Cek Kuota & Riwayat Peminjaman** tanpa membuka akses menu master `Data Karyawan` (yang tetap khusus untuk `superadmin` dan `admin karyawan`):",
+    "kesulitan": "menyesuaikan ukuran dan tata letak tombol aksi di header `ModulPeminjamanAdmin.vue` agar tetap rapi di layar *desktop* maupun *mobile*, serta mengatur posisi tombol `Tutup` dan tinggi daftar di dalam `DsModal` supaya header modal tidak terpotong."
+  },
+  {
     "date": "2026-12-29",
     "task": "M6.W3.T2.1",
     "status": "done",
