@@ -13,10 +13,18 @@
       </div>
 
       <div class="modul-header-actions">
-        <DsButton variant="secondary" size="medium" @click="router.push('/riwayat')">
+        <DsButton variant="secondary" size="small" @click="bukaModalCekKaryawan">
+          Cek Kuota
+        </DsButton>
+        <DsButton variant="secondary" size="small" @click="router.push('/riwayat')">
           Riwayat Lengkap ({{ peminjamanStore.daftarPeminjaman.length }})
         </DsButton>
-        <DsButton variant="primary" size="medium" @click="bukaModalPinjam()">
+        <DsButton
+          variant="primary"
+          size="medium"
+          class="btn-catat-utama"
+          @click="bukaModalPinjam()"
+        >
           + Catat Peminjaman
         </DsButton>
       </div>
@@ -580,6 +588,140 @@
         </div>
       </form>
     </DsModal>
+
+    <!-- MODAL 3: Cek Kuota & Riwayat Peminjaman Karyawan / Barang -->
+    <DsModal
+      v-model="modalCekKaryawanTerbuka"
+      title="Cek Kuota & Riwayat Peminjaman"
+      subtitle="Cari karyawan atau lacak barang yang sedang dan pernah dipinjam"
+    >
+      <div class="form-stack">
+        <!-- Baris Atas: Kolom Pencarian + Tombol Tutup di Bagian Atas -->
+        <div class="cek-top-bar">
+          <div class="cek-top-search">
+            <DsInput
+              v-model="cariCekKaryawan"
+              placeholder="Cari nama, divisi, atau nama/kode aset . . ."
+            />
+          </div>
+          <DsButton
+            type="button"
+            variant="secondary"
+            size="small"
+            @click="modalCekKaryawanTerbuka = false"
+          >
+            Tutup
+          </DsButton>
+        </div>
+
+        <div class="cek-summary-bar">
+          <span>
+            Menampilkan <strong>{{ daftarCekKaryawanTersaring.length }}</strong> dari {{ daftarKaryawan.length }} karyawan
+          </span>
+          <span v-if="cariCekKaryawan.trim()" class="cek-filter-tag">
+            Filter: "{{ cariCekKaryawan.trim() }}"
+          </span>
+        </div>
+
+        <div v-if="daftarCekKaryawanTersaring.length === 0" class="loading-state" style="padding:24px 16px;">
+          <p class="font-semibold" style="color:#0f172a; margin:0 0 4px 0;">
+            Data tidak ditemukan
+          </p>
+          <p style="margin:0; font-size:0.8rem;">
+            Tidak ada karyawan maupun riwayat peminjaman barang yang cocok dengan "{{ cariCekKaryawan.trim() }}".
+          </p>
+        </div>
+
+        <div v-else class="cek-karyawan-list">
+          <div
+            v-for="item in daftarCekKaryawanTersaring"
+            :key="item.karyawan.kode"
+            class="cek-karyawan-card"
+          >
+            <div class="cek-karyawan-head">
+              <div class="cek-karyawan-identitas">
+                <div class="cek-karyawan-title-row">
+                  <span class="cek-karyawan-nama">{{ item.karyawan.nama }}</span>
+                  <span class="cek-karyawan-kode">{{ item.karyawan.kode }}</span>
+                  <span
+                    :class="[
+                      'quota-mini-pill',
+                      item.kuota.penuh
+                        ? 'quota-mini-pill--full'
+                        : item.kuota.jumlahAktif > 0
+                          ? 'quota-mini-pill--warn'
+                          : 'quota-mini-pill--ok'
+                    ]"
+                  >
+                    {{
+                      item.kuota.penuh
+                        ? `Penuh ${item.kuota.jumlahAktif}/${item.kuota.batas}`
+                        : `${item.kuota.jumlahAktif}/${item.kuota.batas} aktif`
+                    }}
+                  </span>
+                </div>
+                <div class="cek-karyawan-meta">
+                  {{ item.karyawan.divisi }} &bull; Total {{ item.totalTransaksi }} transaksi peminjaman
+                </div>
+              </div>
+
+              <div class="cek-karyawan-actions">
+                <button
+                  type="button"
+                  class="action-link"
+                  @click="bukaDetailDariCek(item.karyawan.kode)"
+                >
+                  Histori
+                </button>
+                <button
+                  v-if="!item.kuota.penuh && daftarAsetTersedia.length > 0"
+                  type="button"
+                  class="btn-pinjam-cepat"
+                  @click="pinjamkanKeKaryawanDariCek(item.karyawan)"
+                >
+                  Pinjamkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Daftar Barang yang Sedang Dipinjam Karyawan Ini -->
+            <div v-if="item.sedangDipinjam.length > 0" class="cek-barang-group">
+              <span class="cek-barang-label cek-barang-label--aktif">Sedang dipinjam:</span>
+              <div class="cek-barang-chips">
+                <span
+                  v-for="pinjam in item.sedangDipinjam"
+                  :key="pinjam.id"
+                  class="cek-chip cek-chip--aktif"
+                >
+                  {{ pinjam.namaAset }} ({{ pinjam.kodeAset }})
+                </span>
+              </div>
+            </div>
+
+            <!-- Daftar Barang yang Pernah Dipinjam & Sudah Dikembalikan -->
+            <div v-if="item.pernahDipinjam.length > 0" class="cek-barang-group">
+              <span class="cek-barang-label">Pernah dipinjam:</span>
+              <div class="cek-barang-chips">
+                <span
+                  v-for="riwayat in item.pernahDipinjam"
+                  :key="riwayat.id"
+                  class="cek-chip cek-chip--selesai"
+                >
+                  {{ riwayat.namaAset }} ({{ riwayat.kodeAset }})
+                </span>
+              </div>
+            </div>
+
+            <div
+              v-if="item.sedangDipinjam.length === 0 && item.pernahDipinjam.length === 0"
+              class="cek-barang-kosong"
+            >
+              Belum pernah meminjam aset perusahaan.
+            </div>
+          </div>
+        </div>
+      </div>
+    </DsModal>
   </div>
 </template>
 
@@ -687,6 +829,90 @@ function bukaProfilKaryawan(item) {
     path: `/karyawan/${kode}`,
     query: { from: 'modul-pinjam' }
   })
+}
+
+// 3B. Modal Cek Kuota & Riwayat Peminjaman (Cari Karyawan maupun Nama/Kode Barang)
+const modalCekKaryawanTerbuka = ref(false)
+const cariCekKaryawan = ref('')
+
+function apakahTransaksiMilikKaryawan(trx, karyawanItem) {
+  if (!trx || !karyawanItem) return false
+  if (trx.isMaintenance || trx.status === 'Maintenance' || trx.kodePeminjam === 'MAINTENANCE') {
+    return false
+  }
+  const kodeTrx = String(trx.kodePeminjam || '').trim().toUpperCase()
+  const kodeKaryawan = String(karyawanItem.kode || '').trim().toUpperCase()
+  if (kodeTrx && kodeTrx !== '-' && kodeTrx !== 'MANUAL') {
+    return kodeTrx === kodeKaryawan
+  }
+  return (
+    String(trx.namaPeminjam || '').trim().toLowerCase() ===
+    String(karyawanItem.nama || '').trim().toLowerCase()
+  )
+}
+
+const daftarRingkasanKaryawan = computed(() =>
+  daftarKaryawan.value.map((k) => {
+    const transaksiKaryawan = peminjamanStore.daftarPeminjaman.filter((trx) =>
+      apakahTransaksiMilikKaryawan(trx, k)
+    )
+    const sedangDipinjam = transaksiKaryawan.filter((trx) => trx.status === 'Dipinjamkan')
+    const pernahDipinjam = transaksiKaryawan.filter((trx) => trx.status === 'Dikembalikan')
+    const kuota = peminjamanStore.cekKuotaKaryawan(k.kode, k.nama)
+
+    return {
+      karyawan: k,
+      kuota,
+      sedangDipinjam,
+      pernahDipinjam,
+      totalTransaksi: transaksiKaryawan.length
+    }
+  })
+)
+
+const daftarCekKaryawanTersaring = computed(() => {
+  const q = cariCekKaryawan.value.trim().toLowerCase()
+  if (!q) return daftarRingkasanKaryawan.value
+
+  return daftarRingkasanKaryawan.value.filter((item) => {
+    const cocokKaryawan =
+      item.karyawan.nama.toLowerCase().includes(q) ||
+      item.karyawan.kode.toLowerCase().includes(q) ||
+      String(item.karyawan.divisi || '').toLowerCase().includes(q)
+
+    const cocokBarangAktif = item.sedangDipinjam.some(
+      (trx) =>
+        String(trx.namaAset || '').toLowerCase().includes(q) ||
+        String(trx.kodeAset || '').toLowerCase().includes(q)
+    )
+
+    const cocokBarangRiwayat = item.pernahDipinjam.some(
+      (trx) =>
+        String(trx.namaAset || '').toLowerCase().includes(q) ||
+        String(trx.kodeAset || '').toLowerCase().includes(q)
+    )
+
+    return cocokKaryawan || cocokBarangAktif || cocokBarangRiwayat
+  })
+})
+
+function bukaModalCekKaryawan() {
+  cariCekKaryawan.value = ''
+  modalCekKaryawanTerbuka.value = true
+}
+
+function bukaDetailDariCek(kodeKaryawan) {
+  if (!kodeKaryawan) return
+  modalCekKaryawanTerbuka.value = false
+  router.push({
+    path: `/karyawan/${kodeKaryawan}`,
+    query: { from: 'modul-pinjam' }
+  })
+}
+
+function pinjamkanKeKaryawanDariCek(karyawanItem) {
+  modalCekKaryawanTerbuka.value = false
+  bukaModalPinjam(null, karyawanItem)
 }
 
 // 4. State & logika Modal Catat Peminjaman + Modal Pengembalian
@@ -912,17 +1138,17 @@ watch(
   }
 )
 
-// Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset yang diklik)
-function bukaModalPinjam(asetAwal = null) {
+// Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset / karyawan yang diklik)
+function bukaModalPinjam(asetAwal = null, karyawanAwal = null) {
   errorModal.value = ''
   pesanSukses.value = ''
   sedangMenyimpan.value = false
   Object.assign(formPinjam, {
     inputAset: asetAwal ? `${asetAwal.id} - ${asetAwal.nama}` : '',
     kodeAset: asetAwal ? asetAwal.id : '',
-    namaPeminjam: '',
-    kodeKaryawan: '',
-    divisi: '',
+    namaPeminjam: karyawanAwal ? `${karyawanAwal.nama} (${karyawanAwal.kode})` : '',
+    kodeKaryawan: karyawanAwal ? karyawanAwal.kode : '',
+    divisi: karyawanAwal ? karyawanAwal.divisi : '',
     tglPinjam: ambilTanggalHariIniLokal(),
     estimasiKembali: '',
     keperluan: ''
@@ -1089,7 +1315,7 @@ async function simpanPengembalian() {
 .modul-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1426,6 +1652,146 @@ async function simpanPengembalian() {
   gap: 4px;
 }
 
+/* Modal Cek Kuota & Riwayat Karyawan / Barang */
+.cek-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cek-top-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.cek-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.cek-filter-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.cek-karyawan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cek-karyawan-card {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cek-karyawan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cek-karyawan-identitas {
+  min-width: 0;
+}
+
+.cek-karyawan-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cek-karyawan-nama {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cek-karyawan-kode {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.cek-karyawan-meta {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.cek-karyawan-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cek-barang-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cek-barang-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.cek-barang-label--aktif {
+  color: #b45309;
+}
+
+.cek-barang-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cek-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.cek-chip--aktif {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.cek-chip--selesai {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.cek-barang-kosong {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
 /* Isi Slot Item DsComboBox */
 .combo-item-main {
   display: flex;
@@ -1557,11 +1923,19 @@ async function simpanPengembalian() {
   }
 
   .modul-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     width: 100%;
   }
 
   .modul-header-actions :deep(button) {
-    flex: 1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .modul-header-actions .btn-catat-utama {
+    grid-column: 1 / -1;
   }
 
   .panel-head {
