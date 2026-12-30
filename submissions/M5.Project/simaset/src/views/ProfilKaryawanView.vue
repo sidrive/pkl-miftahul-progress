@@ -22,29 +22,41 @@
 
     <!-- Konten Utama Profil & Histori Peminjaman Karyawan -->
     <template v-else>
-      <!-- Kartu Header Biodata Karyawan -->
+      <!-- Kartu Header Biodata Karyawan + Tombol QR Karyawan -->
       <DsCard variant="outlined" class="profil-header-card">
-        <div class="profil-header-left">
-          <div class="profil-avatar-lg">
-            {{ karyawanTarget.nama.charAt(0).toUpperCase() }}
-          </div>
-          <div class="profil-main-info">
-            <div class="profil-name-row">
-              <h2 class="profil-name">{{ karyawanTarget.nama }}</h2>
-              <span :class="['status-pill', warnaRole(karyawanTarget.role)]">
-                • {{ labelRoleTampil(karyawanTarget.role) }}
-              </span>
-              <span v-if="modeProfilSaya" class="badge-akun-aktif">Akun Anda</span>
+        <div class="profil-header-row">
+          <div class="profil-header-left">
+            <div class="profil-avatar-lg">
+              {{ karyawanTarget.nama.charAt(0).toUpperCase() }}
             </div>
-            <p class="profil-meta">
-              <strong>{{ karyawanTarget.kode }}</strong> &bull; {{ karyawanTarget.divisi }} &bull;
-              <span style="color:#2563eb;">
-                {{ karyawanTarget.email || `${karyawanTarget.kode.toLowerCase()}@simaset.id` }}
-              </span>
-            </p>
-            <p v-if="karyawanTarget.alamat" class="profil-alamat">
-              {{ karyawanTarget.alamat }}
-            </p>
+            <div class="profil-main-info">
+              <div class="profil-name-row">
+                <h2 class="profil-name">{{ karyawanTarget.nama }}</h2>
+                <span :class="['status-pill', warnaRole(karyawanTarget.role)]">
+                  • {{ labelRoleTampil(karyawanTarget.role) }}
+                </span>
+                <span v-if="modeProfilSaya" class="badge-akun-aktif">Akun Anda</span>
+              </div>
+              <p class="profil-meta">
+                <strong>{{ karyawanTarget.kode }}</strong> &bull; {{ karyawanTarget.divisi }} &bull;
+                <span style="color:#2563eb;">
+                  {{ karyawanTarget.email || `${karyawanTarget.kode.toLowerCase()}@simaset.id` }}
+                </span>
+              </p>
+              <p v-if="karyawanTarget.alamat" class="profil-alamat">
+                {{ karyawanTarget.alamat }}
+              </p>
+            </div>
+          </div>
+
+          <div class="profil-header-actions">
+            <DsButton
+              variant="secondary"
+              size="medium"
+              @click="modalQrKaryawanTerbuka = true"
+            >
+              QR Karyawan
+            </DsButton>
           </div>
         </div>
       </DsCard>
@@ -143,7 +155,7 @@
                 <tr>
                   <th>ASET</th>
                   <th>KEPERLUAN &amp; CATATAN</th>
-                  <th>TGL PINJAM</th>
+                  <th>WAKTU PINJAM</th>
                   <th>ESTIMASI / KEMBALI</th>
                   <th>STATUS</th>
                   <th>AKSI</th>
@@ -180,12 +192,16 @@
                     </div>
                   </td>
                   <td class="text-nowrap" style="color:#64748b;">
-                    {{ formatTanggal(item.tglPinjam) }}
+                    {{ formatTanggalWaktu(item.tglPinjam, item.jamPinjam) }}
                   </td>
                   <td class="text-nowrap" style="color:#64748b;">
                     <div v-if="item.status === 'Dikembalikan'">
                       <span style="color:#15803d; font-weight:600;">
-                        {{ item.tglKembali ? formatTanggal(item.tglKembali) : '-' }}
+                        {{
+                          item.tglKembali
+                            ? formatTanggalWaktu(item.tglKembali, item.jamKembali)
+                            : '-'
+                        }}
                       </span>
                     </div>
                     <div v-else>
@@ -226,6 +242,35 @@
           />
         </div>
       </DsCard>
+
+      <!-- MODAL: QR Identitas Karyawan -->
+      <DsModal
+        v-model="modalQrKaryawanTerbuka"
+        title="QR Code Identitas Karyawan"
+        subtitle="Scan untuk verifikasi peminjam atau unduh kartu QR PNG"
+      >
+        <div class="form-stack">
+          <div class="qr-modal-top-bar">
+            <span class="qr-modal-hint">Berisi kode karyawan, nama, divisi, role, email &amp; alamat</span>
+            <DsButton
+              type="button"
+              variant="secondary"
+              size="small"
+              @click="modalQrKaryawanTerbuka = false"
+            >
+              Tutup
+            </DsButton>
+          </div>
+
+          <QrCodeBox
+            :kode="karyawanTarget.kode"
+            :nama="karyawanTarget.nama"
+            :keterangan="`${karyawanTarget.divisi} • ${labelRoleTampil(karyawanTarget.role)}`"
+            :isi-qr="payloadQrKaryawan"
+            label-jenis="QR Identitas Karyawan"
+          />
+        </div>
+      </DsModal>
     </template>
   </div>
 </template>
@@ -243,6 +288,8 @@ import DsStatCard from '../components/Ds/DsStatCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
+import DsModal from '../components/Ds/DsModal.vue'
+import QrCodeBox from '../components/QrCodeBox.vue'
 
 // 1. Inisialisasi route, router, composables, & store
 const route = useRoute()
@@ -250,7 +297,9 @@ const router = useRouter()
 const { userAktif: userLogin, bisaKelolaKaryawan } = useAuth()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const peminjamanStore = usePeminjamanStore()
-const { formatTanggal, warnaStatus } = useFormat()
+const { formatTanggal, formatTanggalWaktu, warnaStatus } = useFormat()
+
+const modalQrKaryawanTerbuka = ref(false)
 
 // 2. Muat data karyawan dan peminjaman saat halaman dibuka + pastikan scroll berada di paling atas
 onMounted(() => {
@@ -285,6 +334,21 @@ const karyawanTarget = computed(() => {
     }
   }
   return null
+})
+
+// Payload QR Karyawan lengkap agar terbaca saat di-scan HP maupun saat scan peminjaman
+const payloadQrKaryawan = computed(() => {
+  if (!karyawanTarget.value) return ''
+  const emailTampil =
+    karyawanTarget.value.email || `${karyawanTarget.value.kode.toLowerCase()}@simaset.id`
+  return [
+    `Kode Karyawan: ${karyawanTarget.value.kode}`,
+    `Nama: ${karyawanTarget.value.nama}`,
+    `Divisi: ${karyawanTarget.value.divisi || '-'}`,
+    `Hak Akses: ${labelRoleTampil(karyawanTarget.value.role)}`,
+    `Email: ${emailTampil}`,
+    `Alamat: ${karyawanTarget.value.alamat || '-'}`
+  ].join('\n')
 })
 
 // 4. Navigasi tombol kembali sesuai asal halaman beserta posisi page & filter terakhir
@@ -436,10 +500,27 @@ function warnaRole(role) {
   scroll-margin-top: 92px;
 }
 
+.profil-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .profil-header-left {
   display: flex;
   align-items: center;
   gap: 18px;
+  min-width: 0;
+  flex: 1;
+}
+
+.profil-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .profil-avatar-lg {
@@ -489,11 +570,25 @@ function warnaRole(role) {
   margin: 6px 0 0 0;
   font-size: 0.85rem;
   color: #475569;
+  word-break: break-word;
 }
 
 .profil-alamat {
   margin: 4px 0 0 0;
   font-size: 0.8rem;
+  color: #64748b;
+}
+
+.qr-modal-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qr-modal-hint {
+  font-size: 0.76rem;
   color: #64748b;
 }
 
@@ -588,6 +683,14 @@ function warnaRole(role) {
 }
 
 @media (max-width: 640px) {
+  .profil-header-card {
+    padding: 18px 16px;
+  }
+
+  .profil-header-actions {
+    width: 100%;
+  }
+
   .btn-reset-hp {
     display: inline-flex;
     align-items: center;

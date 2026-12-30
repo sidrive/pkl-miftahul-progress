@@ -13,6 +13,9 @@
       </div>
 
       <div class="modul-header-actions">
+        <DsButton variant="secondary" size="small" @click="bukaScannerUtama">
+          Scan QR
+        </DsButton>
         <DsButton variant="secondary" size="small" @click="bukaModalCekKaryawan">
           Cek Kuota
         </DsButton>
@@ -37,6 +40,15 @@
       style="border-radius:8px; padding:10px 14px;"
     >
       {{ pesanSukses }}
+    </div>
+
+    <!-- Notifikasi Peringatan Hasil Scan QR -->
+    <div
+      v-if="pesanPeringatanScan"
+      class="alert-error"
+      style="margin-bottom:0;"
+    >
+      {{ pesanPeringatanScan }}
     </div>
 
     <!-- State: Skeleton Loading Saat Pertama Buka -->
@@ -334,10 +346,33 @@
     <DsModal
       v-model="modalPinjamTerbuka"
       title="Catat Peminjaman Aset"
-      subtitle="Pilih aset tersedia dan karyawan terdaftar (maksimal 2 aset aktif per karyawan)"
+      subtitle="Pilih atau scan QR aset tersedia dan karyawan terdaftar (maksimal 2 aset aktif)"
     >
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
+
+        <!-- Bar Tombol Scan Cepat di Dalam Form Peminjaman -->
+        <div class="qr-quick-bar">
+          <span class="qr-quick-label">Isi otomatis via QR:</span>
+          <div class="qr-quick-buttons">
+            <DsButton
+              type="button"
+              variant="secondary"
+              size="small"
+              @click="bukaScannerForm('aset')"
+            >
+              Scan QR Aset
+            </DsButton>
+            <DsButton
+              type="button"
+              variant="secondary"
+              size="small"
+              @click="bukaScannerForm('karyawan')"
+            >
+              Scan QR Karyawan
+            </DsButton>
+          </div>
+        </div>
 
         <!-- Pilih Aset menggunakan DsComboBox -->
         <DsComboBox
@@ -722,6 +757,13 @@
         </div>
       </div>
     </DsModal>
+
+    <!-- MODAL 4: Scanner QR (Kamera & Upload Gambar PNG/JPG) -->
+    <QrScannerModal
+      v-model="modalScannerTerbuka"
+      :target-jenis="targetScanQr"
+      @scanned="tanganiHasilScanQr"
+    />
   </div>
 </template>
 
@@ -739,6 +781,7 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsComboBox from '../components/Ds/DsComboBox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
+import QrScannerModal from '../components/QrScannerModal.vue'
 
 // 1. Inisialisasi router, store, & composables
 const router = useRouter()
@@ -917,12 +960,106 @@ function pinjamkanKeKaryawanDariCek(karyawanItem) {
 
 // 4. State & logika Modal Catat Peminjaman + Modal Pengembalian
 const pesanSukses = ref('')
+const pesanPeringatanScan = ref('')
 const errorModal = ref('')
 const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
 const sedangMenyimpan = ref(false)
 const sedangMengembalikan = ref(false)
+
+// State Scanner QR ('utama' = dari tombol header, 'form' = dari dalam modal peminjaman)
+const modalScannerTerbuka = ref(false)
+const sumberScan = ref('utama')
+const targetScanQr = ref('semua')
+
+function bukaScannerUtama() {
+  pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
+  sumberScan.value = 'utama'
+  targetScanQr.value = 'semua'
+  modalScannerTerbuka.value = true
+}
+
+function bukaScannerForm(jenisTarget) {
+  errorModal.value = ''
+  sumberScan.value = 'form'
+  targetScanQr.value = jenisTarget
+  modalScannerTerbuka.value = true
+}
+
+function tanganiHasilScanQr(hasil) {
+  // Mode 1: Scan dari dalam Modal Catat Peminjaman (mengisi field aset atau karyawan)
+  if (sumberScan.value === 'form') {
+    if (hasil.jenis === 'aset') {
+      const asetCocok = asetStore.ambilAsetById(hasil.kode)
+      if (!asetCocok) {
+        errorModal.value = `Aset dengan kode ${hasil.kode} tidak ditemukan di inventaris.`
+        return
+      }
+      if (asetCocok.status !== 'Tersedia') {
+        errorModal.value = `Aset ${asetCocok.nama} (${asetCocok.id}) sedang berstatus ${asetCocok.status} sehingga tidak bisa dipinjamkan.`
+        return
+      }
+      pilihAset(asetCocok)
+      errorModal.value = ''
+      return
+    }
+
+    if (hasil.jenis === 'karyawan') {
+      const karyawanCocok = daftarKaryawan.value.find(
+        (k) => String(k.kode || '').trim().toUpperCase() === hasil.kode
+      )
+      if (!karyawanCocok) {
+        errorModal.value = `Karyawan dengan kode ${hasil.kode} tidak ditemukan.`
+        return
+      }
+      pilihKaryawan(karyawanCocok)
+      errorModal.value = ''
+    }
+    return
+  }
+
+  // Mode 2: Scan dari Header Utama Modul Peminjaman
+  if (hasil.jenis === 'aset') {
+    const asetCocok = asetStore.ambilAsetById(hasil.kode)
+    if (!asetCocok) {
+      pesanPeringatanScan.value = `Aset dengan kode ${hasil.kode} tidak ditemukan di sistem.`
+      return
+    }
+
+    if (asetCocok.status === 'Tersedia') {
+      bukaModalPinjam(asetCocok)
+      return
+    }
+
+    if (asetCocok.status === 'Dipinjam') {
+      const trxAktif = daftarSedangDipinjam.value.find(
+        (t) => String(t.kodeAset || '').trim().toUpperCase() === asetCocok.id.toUpperCase()
+      )
+      if (trxAktif) {
+        bukaModalKembali(trxAktif)
+      } else {
+        pesanPeringatanScan.value = `Aset ${asetCocok.nama} (${asetCocok.id}) berstatus Dipinjam, namun transaksi aktifnya tidak ditemukan.`
+      }
+      return
+    }
+
+    pesanPeringatanScan.value = `Aset ${asetCocok.nama} (${asetCocok.id}) saat ini sedang dalam status Perbaikan / Maintenance.`
+    return
+  }
+
+  if (hasil.jenis === 'karyawan') {
+    const karyawanCocok = daftarKaryawan.value.find(
+      (k) => String(k.kode || '').trim().toUpperCase() === hasil.kode
+    )
+    if (!karyawanCocok) {
+      pesanPeringatanScan.value = `Karyawan dengan kode ${hasil.kode} tidak ditemukan di sistem.`
+      return
+    }
+    bukaModalPinjam(null, karyawanCocok)
+  }
+}
 
 const jedaSingkat = (ms = 350) =>
   new Promise((resolve) => setTimeout(resolve, ms))
@@ -1138,10 +1275,28 @@ watch(
   }
 )
 
+// Tolak otomatis jika picker iOS/browser memilih estimasi kembali sebelum tanggal pinjam
+watch(
+  () => formPinjam.estimasiKembali,
+  (nilaiBaru) => {
+    if (!nilaiBaru) return
+    const batasMinimal = formPinjam.tglPinjam || ambilTanggalHariIniLokal()
+    if (nilaiBaru < batasMinimal) {
+      formPinjam.estimasiKembali = ''
+      errorModal.value = 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    } else if (
+      errorModal.value === 'Tanggal estimasi kembali tidak boleh lebih awal dari tanggal pinjam.'
+    ) {
+      errorModal.value = ''
+    }
+  }
+)
+
 // Mereset dan membuka modal Catat Peminjaman (opsional langsung mengisi aset / karyawan yang diklik)
 function bukaModalPinjam(asetAwal = null, karyawanAwal = null) {
   errorModal.value = ''
   pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
   sedangMenyimpan.value = false
   Object.assign(formPinjam, {
     inputAset: asetAwal ? `${asetAwal.id} - ${asetAwal.nama}` : '',
@@ -1230,6 +1385,7 @@ async function simpanPeminjaman() {
 // Membuka modal konfirmasi pengembalian untuk transaksi yang dipilih
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
+  pesanPeringatanScan.value = ''
   sedangMengembalikan.value = false
   transaksiDipilih.value = transaksi
   const asetTerkait = asetStore.ambilAsetById(transaksi.kodeAset)
@@ -1313,6 +1469,32 @@ async function simpanPengembalian() {
 }
 
 .modul-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Bar Tombol Scan QR Cepat di dalam Modal Catat Peminjaman */
+.qr-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.qr-quick-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.qr-quick-buttons {
   display: flex;
   align-items: center;
   gap: 8px;
