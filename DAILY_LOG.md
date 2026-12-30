@@ -3738,3 +3738,41 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
   5. melakukan pull ke branch main hasil dari coba migrasi ke database tadi.
 - **Kesulitan:** waktu saya coba aplikasi simaset ini ada beberapa hal yang harus di polish dan di fix bug nya, sedikit susah untuk menemukan nya karna ini bug nya bukan bug yang terlalu nampak secara visual. memastikan *skeleton loading* gak bentrok sama *layout* responsif *mobile* dan memverifikasi *state computed* di dashboard tetap membaca *store* yang sama tanpa duplikasi *listener*.
 <!-- ENTRY END -->
+
+---
+
+## 2026-12-30
+
+## 2026-12-30
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T2.2 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** saya mengupdate aplikasi `simaset` khususnya pada halaman / role `admin peminjaman` dengan menambahin fitur **Cek Kuota & Riwayat Peminjaman** tanpa membuka akses menu master `Data Karyawan` (yang tetap khusus untuk `superadmin` dan `admin karyawan`):
+  - [x] menambahkan tombol `Cek Kuota` di header `Pusat Layanan Peminjaman Aset` menggunakan komponen `DsButton`
+  - [x] membuat popup modal pencarian 2 arah (`DsModal` + `DsInput`) supaya `admin peminjaman` bisa mencari berdasarkan **nama / kode / divisi karyawan** maupun berdasarkan **nama / kode aset** untuk melihat barang apa saja yang **sedang dipinjam** dan **pernah dipinjam**
+  - [x] menampilkan indikator sisa kuota aktif tiap karyawan (`0/2`, `1/2`, atau `Penuh 2/2`) beserta tombol cepat `Histori` (mengarah ke detail profil & riwayat karyawan) dan `Pinjamkan` (otomatis mengisi data karyawan ke form peminjaman jika kuota masih tersedia)
+  - [x] merapikan ukuran tombol header di desktop agar lebih proporsional, menyusun tombol header menjadi grid sejajar 2 kolom di tampilan *mobile*, serta memindahkan tombol `Tutup` modal ke bagian atas agar tidak perlu *scroll* ke bawah
+- **Kesulitan:** menyesuaikan ukuran dan tata letak tombol aksi di header `ModulPeminjamanAdmin.vue` agar tetap rapi di layar *desktop* maupun *mobile*, serta mengatur posisi tombol `Tutup` dan tinggi daftar di dalam `DsModal` supaya header modal tidak terpotong.
+<!-- ENTRY END -->
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T2.3 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** saya membuat sistem QR Code lengkap (generator & scanner) pada aplikasi `simaset` sekaligus memperbaiki validasi input tanggal estimasi di form peminjaman dan perbaikan aset, detail yang udah saya kerjakan:
+  - [x] saya buat di branch `M6-W3/fitur-qr-simaset`
+  - [x] install `qrcode` dan `html5-qrcode` di project `simaset` ini
+  - [x] buat komponen reusable `QrCodeBox.vue` untuk generate QR code lengkap dengan fitur unduh stiker/kartu QR format PNG
+  - [x] tambah fitur **QR Aset** di halaman Detail Aset (muncul lewat tombol di dalam popup modal, responsif di mobile, otomatis mengikuti perubahan data aset, dan saat di-scan menampilkan kode aset, nama aset, kategori, nomor seri, lokasi, tanggal pembelian, dan spesifikasi)
+  - [x] tambah fitur **QR Karyawan** di halaman Profil & Histori Karyawan (muncul lewat popup modal dan saat di-scan menampilkan kode karyawan, nama, divisi, role, email, dan alamat)
+  - [x] buat komponen `QrScannerModal.vue` dan integrasikan ke `ModulPeminjamanAdmin.vue` untuk scan QR menggunakan kamera maupun upload gambar (PNG/JPG):
+    - scan dari header **Scan QR** otomatis mendeteksi QR aset (`Tersedia` langsung buka modal Catat Peminjaman, `Dipinjam` langsung buka modal Konfirmasi Pengembalian) maupun QR karyawan (langsung buka modal peminjaman dengan data peminjam terisi)
+    - scan cepat dari dalam modal **Catat Peminjaman** lewat tombol **Scan QR Aset** dan **Scan QR Karyawan** lengkap dengan validasi status aset & data terdaftar
+  - [x] perbaiki validasi input tanggal (`estimasiKembali`, `estimasiSelesai`, dan perpanjangan durasi perbaikan) di `ModulPeminjamanAdmin.vue`, `DetailAsetView.vue`, dan `RiwayatPeminjamanView.vue` memakai `watch` supaya otomatis menolak dan mereset pilihan tanggal sebelum hari ini / tanggal pinjam saat diakses lewat date picker iOS Safari maupun browser lainnya
+  - membuat PR untuk update aplikasi `simaset`
+- **Kesulitan:**
+  - Date picker bawaan iOS Safari tetap mengizinkan pengguna memilih tanggal sebelum hari ini / tanggal pinjam meskipun atribut `:min` udah dipasang di `<input type="date">`, sehingga perlu ditambah penjagaan `watch` di tiga file form (`ModulPeminjamanAdmin.vue`, `DetailAsetView.vue`, dan `RiwayatPeminjamanView.vue`), tetapi emang bawaan dari IOS nya jadi emang ga bisa di kunci, sedangkan di Android bisa.
+  - menyesuaikan logika pembacaan hasil scan QR (`html5-qrcode`) agar bisa membedakan konteks scan dari tombol header utama dengan tombol scan cepat di dalam modal peminjaman, sekaligus memastikan tampilan modal QR dan kamera tetap responsif di layar HP.
+<!-- ENTRY END -->>
