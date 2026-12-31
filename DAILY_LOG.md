@@ -3743,8 +3743,6 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 
 ## 2026-12-30
 
-## 2026-12-30
-
 <!-- ENTRY START -->
 
 ### Task: M6.W3.T2.2 (ID sementara, tunggu breakdown resmi)
@@ -3775,4 +3773,35 @@ link figma update [https://www.figma.com/design/9PuC213x6611Kjzpwc9fEx/Untitled?
 - **Kesulitan:**
   - Date picker bawaan iOS Safari tetap mengizinkan pengguna memilih tanggal sebelum hari ini / tanggal pinjam meskipun atribut `:min` udah dipasang di `<input type="date">`, sehingga perlu ditambah penjagaan `watch` di tiga file form (`ModulPeminjamanAdmin.vue`, `DetailAsetView.vue`, dan `RiwayatPeminjamanView.vue`), tetapi emang bawaan dari IOS nya jadi emang ga bisa di kunci, sedangkan di Android bisa.
   - menyesuaikan logika pembacaan hasil scan QR (`html5-qrcode`) agar bisa membedakan konteks scan dari tombol header utama dengan tombol scan cepat di dalam modal peminjaman, sekaligus memastikan tampilan modal QR dan kamera tetap responsif di layar HP.
-<!-- ENTRY END -->>
+<!-- ENTRY END -->
+
+---
+
+## 2026-12-31
+
+<!-- ENTRY START -->
+
+### Task: M6.W3.T3 (ID sementara, tunggu breakdown resmi)
+- **Status:** done
+- **Capaian:** cek dan periksa lagi aplikasi `simaset` untuk memastikan gak ada bug dan aplikasi berjalan dengan baik, sekaligus menambahkan fitur toggle lihat password di form edit karyawan dan fitur unduh QR Code massal (ZIP & PDF):
+  - [x] cek ulang aplikasi `simaset` biar berjalan dengan lancar
+  - [x] tambah tombol **Lihat / Sembunyikan** password pada kolom **Password Baru** di modal Edit Karyawan (`DataKaryawanView.vue`) supaya admin lebih gampang ngecek sandi baru saat diketik
+  - [x] install package `jszip` dan `jspdf` untuk kebutuhan export stiker QR Code massal langsung di browser
+  - [x] buat helper `src/utils/qrBatchExport.js` untuk generate gambar stiker QR PNG (`440x540 px` sesuai desain `QrCodeBox.vue`), menyisipkan tanggal lokal otomatis (`YYYY-MM-DD`) pada nama file unduhan, serta export ke arsip `.zip` (file PNG terpisah) maupun `.pdf` siap cetak (grid 3 kolom × 4 baris per halaman A4) lengkap dengan pelacakan progres
+  - [x] buat komponen modal reusable `src/components/QrBatchDownloadModal.vue` lengkap dengan pencarian, filter kategori/divisi, tombol **Reset** khusus tampilan mobile/HP, checkbox pilihan satuan maupun **Pilih Semua**, indikator progres real-time (`Memproses X/Y...`), keterangan layout cetak PDF A4, notifikasi sukses unduhan, serta tombol **Unduh ZIP** dan **Unduh PDF**
+  - [x] perbaiki layout daftar pilihan di `QrBatchDownloadModal.vue` agar checkbox, kode (`AST-xxx` / `KRY-xxx`), serta nama aset/karyawan tampil sejajar rapi tanpa scrollbar ganda di desktop maupun HP
+  - [x] pasang tombol dan popup **Unduh QR Massal** di halaman **Daftar Aset** (`DaftarAsetView.vue` khusus `superadmin` & `admin_aset`) dan halaman **Data Karyawan** (`DataKaryawanView.vue` khusus `superadmin` & `admin_karyawan`)
+  - [x] tambah pilihan ukuran cetak PDF kertas A4 (**Standar 3×4**, **Sedang 4×5**, dan **Kecil 5×6**) di `qrBatchExport.js` dan `QrBatchDownloadModal.vue` untuk menyesuaikan ukuran stiker dengan dimensi barang
+  - [x] tambah stempel waktu lengkap sampai detik (`YYYY-MM-DD_HH-MM-SS`) pada penamaan file hasil unduhan ZIP maupun PDF di `qrBatchExport.js` biar nama file selalu unik saat diunduh berulang kali
+  - [x] ubah dua tombol unduh di `QrBatchDownloadModal.vue` menjadi switch pilihan format (**ZIP (PNG)** vs **PDF (Siap Cetak)**) dengan 1 tombol aksi dinamis di footer, serta menampilkan dropdown ukuran cetak hanya saat mode PDF aktif (responsif di desktop maupun HP)
+- **Kesulitan:**
+  - Aturan CSS global `.ds-modal-body :deep(input) { width: 100% }` pada `DsModal.vue` sempat membuat checkbox di modal unduh QR massal melebar dan menjepit teks nama item, sehingga diatasi dengan mengunci ukuran checkbox (`16px × 16px`) di `QrBatchDownloadModal.vue` tanpa mengubah komponen modal utama.
+  - Menyesuaikan proporsi ukuran stiker QR (`440x540 px`) agar muat rapi dalam susunan grid 3×4 di kertas A4 saat di-export ke PDF tanpa terpotong, sekaligus memastikan isi payload teks QR massal sama persis dengan QR satuan agar tetap terbaca oleh `QrScannerModal.vue`.
+  - form unduh QT awal nya masih berantakan, tampilan cukup ribet, namum saya buat jadi ringkas dan bagus dan profesional.
+<!-- ENTRY END -->
+
+---
+
+## 2027-01-01 
+
+<!-- Cuti tanggal merah, tahun baru -->
