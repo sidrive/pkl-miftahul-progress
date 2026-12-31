@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-31",
+    "task": "M6.W3.T3",
+    "status": "done",
+    "capaian": "cek dan periksa lagi aplikasi `simaset` untuk memastikan gak ada bug dan aplikasi berjalan dengan baik, sekaligus menambahkan fitur toggle lihat password di form edit karyawan dan fitur unduh QR Code massal (ZIP & PDF):",
+    "kesulitan": "- Aturan CSS global `.ds-modal-body :deep(input) { width: 100% }` pada `DsModal.vue` sempat membuat checkbox di modal unduh QR massal melebar dan menjepit teks nama item, sehingga diatasi dengan mengunci ukuran checkbox (`16px × 16px`) di `QrBatchDownloadModal.vue` tanpa mengubah komponen modal utama."
+  },
+  {
     "date": "2026-12-30",
     "task": "M6.W3.T2.3",
     "status": "done",
