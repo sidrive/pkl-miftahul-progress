@@ -78,6 +78,10 @@
             <p v-if="nomorSeriTidakValid" class="kode-error-hint">
               Nomor seri minimal 5 karakter ({{ panjangNomorSeriBersih }}/5).
             </p>
+            <p v-else-if="nomorSeriDuplikatRealTime" class="kode-error-hint">
+              Nomor seri "{{ form.nomorSeri.trim() }}" sudah terdaftar pada aset
+              <strong>{{ asetPemilikNomorSeri.nama }} ({{ asetPemilikNomorSeri.id }})</strong>.
+            </p>
           </div>
 
           <!-- Input + Autofill Lokasi Penyimpanan menggunakan DsCombobox -->
@@ -100,7 +104,7 @@
             v-model="form.tanggalBeli"
             label="Tanggal Pembelian"
             type="date"
-            disabled
+            :max="hariIni"
           />
           <DsSelect
             v-model="form.kondisi"
@@ -239,7 +243,11 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
-import { useAsetStore } from '../stores/asetStore'
+import {
+  useAsetStore,
+  rapikanNamaKategori,
+  rapikanNamaLokasi
+} from '../stores/asetStore'
 import {
   usePeminjamanStore,
   ambilTanggalHariIniLokal
@@ -304,6 +312,26 @@ const panjangNomorSeriBersih = computed(
 
 const nomorSeriTidakValid = computed(() => panjangNomorSeriBersih.value < 5)
 
+// Cek real-time apakah Nomor Seri sudah terdaftar di aset lain
+const asetPemilikNomorSeri = computed(() => {
+  const seriCek = String(form.nomorSeri || '').trim().toLowerCase()
+  if (seriCek.length < 5) return null
+  const idSedangEdit = isEdit.value
+    ? String(props.asetId || '').trim().toUpperCase()
+    : ''
+
+  return (
+    asetStore.daftarAset.find((a) => {
+      if (idSedangEdit && a.id.toUpperCase() === idSedangEdit) return false
+      return String(a.nomorSeri || '').trim().toLowerCase() === seriCek
+    }) || null
+  )
+})
+
+const nomorSeriDuplikatRealTime = computed(() =>
+  Boolean(asetPemilikNomorSeri.value)
+)
+
 const kodeDuplikatRealTime = computed(() => {
   if (isEdit.value) return false
   const kodeCek = String(form.id || '').trim().toUpperCase()
@@ -315,7 +343,8 @@ const formLengkap = computed(() => {
   const namaOk = Boolean(String(form.nama || '').trim())
   const kodeOk =
     Boolean(String(form.id || '').trim()) && !kodeDuplikatRealTime.value
-  const seriOk = panjangNomorSeriBersih.value >= 5
+  const seriOk =
+    panjangNomorSeriBersih.value >= 5 && !nomorSeriDuplikatRealTime.value
   const kategoriOk = Boolean(String(form.kategori || '').trim())
   const lokasiOk = Boolean(String(form.lokasi || '').trim())
   const tanggalOk = !form.tanggalBeli || form.tanggalBeli <= hariIni
@@ -332,69 +361,34 @@ const formLengkap = computed(() => {
   )
 })
 
-const daftarKategoriUnik = computed(() => {
-  const kategoriDasar = [
-    'Laptop',
-    'Monitor',
-    'Elektronik',
-    'Multimedia',
-    'Furnitur'
-  ]
-  return [...new Set([...kategoriDasar, ...asetStore.daftarKategoriUnik])]
-})
-
+// Daftar saran kategori dari asetStore (bebas duplikat tanda baca/spasi/kapital)
 const kategoriTersaring = computed(() => {
+  const daftarKategori = asetStore.daftarKategoriUnik
   const kata = String(form.kategori || '').trim().toLowerCase()
-  if (!kata) return daftarKategoriUnik.value
-  const cocok = daftarKategoriUnik.value.filter((kat) =>
-    kat.toLowerCase().includes(kata)
-  )
-  const persisSama = daftarKategoriUnik.value.some(
-    (kat) => kat.toLowerCase() === kata
-  )
-  return persisSama ? daftarKategoriUnik.value : cocok
+  if (!kata) return daftarKategori
+
+  const cocok = daftarKategori.filter((kat) => kat.toLowerCase().includes(kata))
+  const persisSama = daftarKategori.some((kat) => kat.toLowerCase() === kata)
+  return persisSama ? daftarKategori : cocok
 })
 
 function pilihKategori(kat) {
   form.kategori = kat
 }
 
-const daftarLokasiUnik = computed(() => {
-  const lokasiDasar = [
-    'Gudang',
-    'Ruang IT, Lantai 2',
-    'Ruang Meeting Utama',
-    'Ruang Operasional'
-  ]
-  const lokasiDariAset = asetStore.daftarAset
-    .map((a) => (a.lokasi || '').trim())
-    .filter(Boolean)
-  return [...new Set([...lokasiDariAset, ...lokasiDasar])]
-})
-
+// Daftar saran lokasi dari asetStore (bebas duplikat tanda baca/spasi/kapital)
 const lokasiTersaring = computed(() => {
+  const daftarLokasi = asetStore.daftarLokasiUnik
   const kata = String(form.lokasi || '').trim().toLowerCase()
-  if (!kata) return daftarLokasiUnik.value
-  const cocok = daftarLokasiUnik.value.filter((lok) =>
-    lok.toLowerCase().includes(kata)
-  )
-  const persisSama = daftarLokasiUnik.value.some(
-    (lok) => lok.toLowerCase() === kata
-  )
-  return persisSama ? daftarLokasiUnik.value : cocok
+  if (!kata) return daftarLokasi
+
+  const cocok = daftarLokasi.filter((lok) => lok.toLowerCase().includes(kata))
+  const persisSama = daftarLokasi.some((lok) => lok.toLowerCase() === kata)
+  return persisSama ? daftarLokasi : cocok
 })
 
 function pilihLokasi(lok) {
   form.lokasi = lok
-}
-
-function rapikanNilaiDenganDaftar(nilaiInput, daftarAcuan) {
-  const bersih = String(nilaiInput || '').trim()
-  if (!bersih) return ''
-  const cocokPersis = daftarAcuan.find(
-    (item) => item.toLowerCase() === bersih.toLowerCase()
-  )
-  return cocokPersis || bersih
 }
 
 const opsiKondisi = [
@@ -456,7 +450,14 @@ function muatForm() {
     statusAwal.value = dataLama.status
     kondisiAwal.value = dataLama.kondisi
     namaAwal.value = dataLama.nama
-    Object.assign(form, { ...dataLama })
+    Object.assign(form, {
+      ...dataLama,
+      kategori: rapikanNamaKategori(
+        dataLama.kategori,
+        asetStore.daftarKategoriUnik
+      ),
+      lokasi: rapikanNamaLokasi(dataLama.lokasi, asetStore.daftarLokasiUnik)
+    })
   } else {
     asetDitemukan.value = true
     statusAwal.value = 'Tersedia'
@@ -536,6 +537,10 @@ async function simpanForm() {
     pesanError.value = 'Nomor seri (Serial Number) minimal harus 5 karakter.'
     return
   }
+  if (asetPemilikNomorSeri.value) {
+    pesanError.value = `Nomor seri "${nomorSeriTrim}" sudah terdaftar pada aset ${asetPemilikNomorSeri.value.nama} (${asetPemilikNomorSeri.value.id}).`
+    return
+  }
 
   const keteranganTrim = String(form.keterangan || '').trim()
   if (!keteranganTrim) {
@@ -544,18 +549,18 @@ async function simpanForm() {
     return
   }
 
-  const kategoriFinal = rapikanNilaiDenganDaftar(
+  const kategoriFinal = rapikanNamaKategori(
     form.kategori,
-    daftarKategoriUnik.value
+    asetStore.daftarKategoriUnik
   )
   if (!kategoriFinal) {
     pesanError.value = 'Kategori aset wajib dipilih atau diisi.'
     return
   }
 
-  const lokasiFinal = rapikanNilaiDenganDaftar(
+  const lokasiFinal = rapikanNamaLokasi(
     form.lokasi,
-    daftarLokasiUnik.value
+    asetStore.daftarLokasiUnik
   )
   if (!lokasiFinal) {
     pesanError.value = 'Lokasi penyimpanan aset wajib diisi.'
@@ -632,6 +637,11 @@ function konfirmasiHapus() {
   if (statusCek === 'dipinjam') {
     pesanError.value =
       'Aset yang sedang dipinjam tidak dapat dihapus sebelum dikembalikan.'
+    return
+  }
+  if (statusCek === 'perbaikan') {
+    pesanError.value =
+      'Aset yang sedang dalam status perbaikan (Maintenance) tidak dapat dihapus sebelum perbaikan diselesaikan.'
     return
   }
   modalHapusTerbuka.value = true

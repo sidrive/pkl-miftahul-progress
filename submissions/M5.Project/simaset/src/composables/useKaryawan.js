@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { labelRoleTampil } from './useAuth'
 import { supabase } from '../lib/supabase'
+import { usePeminjamanStore } from '../stores/peminjamanStore'
 
 // 1. State bersama (Single Source of Truth) agar seluruh halaman membaca data yang sama
 const daftarKaryawan = ref([])
@@ -12,9 +13,41 @@ let timerSinkron = null
 const ROLE_ADMIN_WAJIB_ADA = ['superadmin', 'admin_aset', 'admin_pinjam', 'admin_karyawan']
 const KEY_COUNTER_KARYAWAN = 'simaset_last_karyawan_id'
 
+const DIVISI_STANDAR_KARYAWAN = [
+  'Divisi IT',
+  'Divisi Inventaris',
+  'Divisi Operasional',
+  'Divisi Keuangan',
+  'Divisi Sales',
+  'Divisi HRD'
+]
+
 function ambilAngkaKodeKaryawan(kode) {
   const angka = parseInt(String(kode || '').replace(/^KRY-/i, ''), 10)
   return !isNaN(angka) && angka > 0 ? angka : 0
+}
+
+// Kunci pembanding teks agar beda koma/strip/spasi/kapital tidak dianggap ganda
+function buatKunciTeks(teks) {
+  return String(teks || '')
+    .toLowerCase()
+    .replace(/[,.\-_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Rapikan penulisan divisi agar konsisten dengan daftar divisi yang sudah ada
+export function rapikanNamaDivisi(nilaiInput, daftarAcuan = []) {
+  const bersih = String(nilaiInput || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!bersih) return ''
+
+  const kunciInput = buatKunciTeks(bersih)
+  const semuaAcuan = [...DIVISI_STANDAR_KARYAWAN, ...daftarAcuan]
+  const cocok = semuaAcuan.find((item) => buatKunciTeks(item) === kunciInput)
+
+  return cocok || bersih
 }
 
 // Penerjemah format baris Supabase -> format objek Vue
@@ -24,7 +57,7 @@ function dariBarisSupabase(baris) {
     kode: kodeBersih,
     nama: baris.nama || '',
     alamat: baris.alamat || '',
-    divisi: baris.divisi || '',
+    divisi: rapikanNamaDivisi(baris.divisi || ''),
     role: String(baris.role || 'staff').toLowerCase(),
     email: (baris.email || `${kodeBersih.toLowerCase()}@simaset.id`).trim().toLowerCase(),
     password: baris.password && baris.password.length >= 6 ? baris.password : '123456'
@@ -38,7 +71,7 @@ function keBarisSupabase(item) {
     kode: kodeBersih,
     nama: item.nama || '',
     alamat: item.alamat || '',
-    divisi: item.divisi || '',
+    divisi: rapikanNamaDivisi(item.divisi || ''),
     role: String(item.role || 'staff').toLowerCase(),
     email: (item.email || `${kodeBersih.toLowerCase()}@simaset.id`).trim().toLowerCase(),
     password: item.password && item.password.length >= 6 ? item.password : '123456'
@@ -238,10 +271,23 @@ export function useKaryawan() {
   }
   aktifkanRealtimeKaryawan()
 
-  // 3. Helper hitung jumlah pemegang role & cek apakah role admin termasuk wajib ada minimal 1
+  // 3. Helper daftar divisi unik bebas duplikat & cek jumlah pemegang role admin
   const daftarDivisiUnik = computed(() => {
-    const semua = daftarKaryawan.value.map((k) => k.divisi.trim()).filter(Boolean)
-    return [...new Set(semua)]
+    const petaUnik = new Map()
+
+    const tambahJikaUnik = (nilai) => {
+      const rapi = rapikanNamaDivisi(nilai)
+      if (!rapi) return
+      const kunci = buatKunciTeks(rapi)
+      if (!petaUnik.has(kunci)) {
+        petaUnik.set(kunci, rapi)
+      }
+    }
+
+    daftarKaryawan.value.forEach((k) => tambahJikaUnik(k.divisi))
+    DIVISI_STANDAR_KARYAWAN.forEach((div) => tambahJikaUnik(div))
+
+    return [...petaUnik.values()]
   })
 
   function isRoleAdminWajibAda(role) {
@@ -261,16 +307,18 @@ export function useKaryawan() {
     return `KRY-${String(tertinggi + 1).padStart(2, '0')}`
   }
 
-  // 4. CRUD Karyawan dengan proteksi minimal 1 admin per role + sinkron ke Supabase
+  // 4. CRUD Karyawan dengan proteksi minimal 1 admin per role & bebas pinjaman aktif
   function tambahKaryawan(dataBaru) {
     const kodeBersih = String(dataBaru.kode || '').trim().toUpperCase()
     const emailBersih = (dataBaru.email || `${kodeBersih.toLowerCase()}@simaset.id`)
       .trim()
       .toLowerCase()
+    const divisiRapi = rapikanNamaDivisi(dataBaru.divisi, daftarDivisiUnik.value)
 
     const itemBaru = {
       ...dataBaru,
       kode: kodeBersih,
+      divisi: divisiRapi,
       role: String(dataBaru.role || 'staff').toLowerCase(),
       email: emailBersih,
       password:
@@ -313,11 +361,13 @@ export function useKaryawan() {
     const emailBersih = (dataUpdate.email || `${kodeBersih.toLowerCase()}@simaset.id`)
       .trim()
       .toLowerCase()
+    const divisiRapi = rapikanNamaDivisi(dataUpdate.divisi, daftarDivisiUnik.value)
 
     const itemTerbaru = {
       ...daftarKaryawan.value[index],
       ...dataUpdate,
       kode: kodeBersih,
+      divisi: divisiRapi,
       role: roleBaru,
       email: emailBersih
     }
@@ -342,6 +392,15 @@ export function useKaryawan() {
   function hapusKaryawanByKode(kode) {
     const target = daftarKaryawan.value.find((k) => k.kode === kode)
     if (!target) return { sukses: false, pesan: 'Data karyawan tidak ditemukan.' }
+
+    const peminjamanStore = usePeminjamanStore()
+    const pinjamanAktif = peminjamanStore.peminjamanAktifByKaryawan(target.kode, target.nama)
+    if (pinjamanAktif.length > 0) {
+      return {
+        sukses: false,
+        pesan: `Karyawan ${target.nama} tidak dapat dihapus karena masih meminjam ${pinjamanAktif.length} aset aktif.`
+      }
+    }
 
     const roleTarget = String(target.role || 'staff').toLowerCase()
     if (isRoleAdminWajibAda(roleTarget) && hitungJumlahRole(roleTarget) <= 1) {
