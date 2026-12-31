@@ -4,6 +4,24 @@ import { supabase } from '../lib/supabase'
 
 const KEY_COUNTER_ASET = 'simaset_last_aset_id'
 
+// Daftar kategori & lokasi standar perusahaan sebagai acuan awal autofill
+const KATEGORI_STANDAR_ASET = [
+  'Laptop',
+  'Monitor',
+  'Elektronik',
+  'Multimedia',
+  'Furnitur'
+]
+
+const LOKASI_STANDAR_ASET = [
+  'Ruang IT - Lantai 2',
+  'Ruang Administrasi',
+  'Ruang Operasional',
+  'Ruang Marketing',
+  'Ruang Meeting Utama',
+  'Gudang'
+]
+
 // Helper format tanggal lokal YYYY-MM-DD (mengikuti jam lokal WIB)
 function ambilTanggalHariIniLokal() {
   const sekarang = new Date()
@@ -26,14 +44,51 @@ function ambilAngkaKodeAset(kode) {
   return !isNaN(angka) && angka > 0 ? angka : 0
 }
 
+// Kunci pembanding teks agar beda koma/strip/spasi/kapital tidak dianggap ganda
+function buatKunciTeks(teks) {
+  return String(teks || '')
+    .toLowerCase()
+    .replace(/[,.\-_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Rapikan penulisan kategori agar konsisten dengan daftar kategori yang sudah ada
+export function rapikanNamaKategori(nilaiInput, daftarAcuan = []) {
+  const bersih = String(nilaiInput || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!bersih) return ''
+
+  const kunciInput = buatKunciTeks(bersih)
+  const semuaAcuan = [...KATEGORI_STANDAR_ASET, ...daftarAcuan]
+  const cocok = semuaAcuan.find((item) => buatKunciTeks(item) === kunciInput)
+
+  return cocok || bersih
+}
+
+// Rapikan penulisan lokasi agar konsisten dengan daftar lokasi yang sudah ada
+export function rapikanNamaLokasi(nilaiInput, daftarAcuan = []) {
+  const bersih = String(nilaiInput || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!bersih) return ''
+
+  const kunciInput = buatKunciTeks(bersih)
+  const semuaAcuan = [...LOKASI_STANDAR_ASET, ...daftarAcuan]
+  const cocok = semuaAcuan.find((item) => buatKunciTeks(item) === kunciInput)
+
+  return cocok || bersih
+}
+
 // Penerjemah format baris Supabase (snake_case) -> format objek Vue (camelCase)
 function dariBarisSupabase(baris) {
   return {
     id: baris.id || '',
     nama: baris.nama || '',
-    kategori: baris.kategori || '',
+    kategori: rapikanNamaKategori(baris.kategori || ''),
     nomorSeri: baris.nomor_seri || '',
-    lokasi: baris.lokasi || '',
+    lokasi: rapikanNamaLokasi(baris.lokasi || ''),
     kondisi: baris.kondisi || 'Baik',
     status: baris.status || 'Tersedia',
     tanggalBeli: baris.tanggal_beli || '',
@@ -50,9 +105,9 @@ function keBarisSupabase(item) {
   return {
     id: String(item.id || '').trim().toUpperCase(),
     nama: item.nama || '',
-    kategori: item.kategori || '',
+    kategori: rapikanNamaKategori(item.kategori || ''),
     nomor_seri: item.nomorSeri || '',
-    lokasi: item.lokasi || '',
+    lokasi: rapikanNamaLokasi(item.lokasi || ''),
     kondisi: item.kondisi || 'Baik',
     status: item.status || 'Tersedia',
     tanggal_beli: item.tanggalBeli || '',
@@ -308,10 +363,42 @@ export const useAsetStore = defineStore('aset', () => {
 
   const totalNotifKondisi = computed(() => asetBermasalah.value.length)
 
-  // Daftar kategori unik otomatis untuk dropdown filter & form
+  // Daftar kategori unik (gabungan kategori standar + kategori aset aktif tanpa duplikat)
   const daftarKategoriUnik = computed(() => {
-    const semua = daftarAset.value.map((a) => a.kategori.trim()).filter(Boolean)
-    return [...new Set(semua)]
+    const petaUnik = new Map()
+
+    const tambahJikaUnik = (nilai) => {
+      const rapi = rapikanNamaKategori(nilai)
+      if (!rapi) return
+      const kunci = buatKunciTeks(rapi)
+      if (!petaUnik.has(kunci)) {
+        petaUnik.set(kunci, rapi)
+      }
+    }
+
+    KATEGORI_STANDAR_ASET.forEach((kat) => tambahJikaUnik(kat))
+    daftarAset.value.forEach((a) => tambahJikaUnik(a.kategori))
+
+    return [...petaUnik.values()]
+  })
+
+  // Daftar lokasi penyimpanan unik (gabungan lokasi aset aktif + lokasi standar tanpa duplikat)
+  const daftarLokasiUnik = computed(() => {
+    const petaUnik = new Map()
+
+    const tambahJikaUnik = (nilai) => {
+      const rapi = rapikanNamaLokasi(nilai)
+      if (!rapi) return
+      const kunci = buatKunciTeks(rapi)
+      if (!petaUnik.has(kunci)) {
+        petaUnik.set(kunci, rapi)
+      }
+    }
+
+    daftarAset.value.forEach((a) => tambahJikaUnik(a.lokasi))
+    LOKASI_STANDAR_ASET.forEach((lok) => tambahJikaUnik(lok))
+
+    return [...petaUnik.values()]
   })
 
   // 5. Helper: Cari 1 aset berdasarkan ID (untuk DetailAsetView & mode Edit)
@@ -328,9 +415,13 @@ export const useAsetStore = defineStore('aset', () => {
   // 6. Actions CRUD Aset (sinkron ke state lokal + Supabase)
   async function tambahAset(dataBaru) {
     const idBersih = dataBaru.id.trim().toUpperCase()
+    const kategoriRapi = rapikanNamaKategori(dataBaru.kategori, daftarKategoriUnik.value)
+    const lokasiRapi = rapikanNamaLokasi(dataBaru.lokasi, daftarLokasiUnik.value)
     const itemBaru = {
       ...dataBaru,
       id: idBersih,
+      kategori: kategoriRapi,
+      lokasi: lokasiRapi,
       tglDibuat: dataBaru.tglDibuat || ambilTanggalHariIniLokal(),
       jamDibuat: dataBaru.jamDibuat || ambilJamSekarangLokal()
     }
@@ -352,11 +443,15 @@ export const useAsetStore = defineStore('aset', () => {
     const index = daftarAset.value.findIndex((a) => a.id === idLama)
     if (index !== -1) {
       const idBersih = dataUpdate.id.trim().toUpperCase()
+      const kategoriRapi = rapikanNamaKategori(dataUpdate.kategori, daftarKategoriUnik.value)
+      const lokasiRapi = rapikanNamaLokasi(dataUpdate.lokasi, daftarLokasiUnik.value)
       const dataLama = daftarAset.value[index]
       const itemTerbaru = {
         ...dataLama,
         ...dataUpdate,
         id: idBersih,
+        kategori: kategoriRapi,
+        lokasi: lokasiRapi,
         tglDibuat: dataLama.tglDibuat || dataUpdate.tglDibuat || '',
         jamDibuat: dataLama.jamDibuat || dataUpdate.jamDibuat || '',
         tglDiubah: ambilTanggalHariIniLokal(),
@@ -404,6 +499,7 @@ export const useAsetStore = defineStore('aset', () => {
     asetBermasalah,
     totalNotifKondisi,
     daftarKategoriUnik,
+    daftarLokasiUnik,
     muatAset,
     ambilAsetById,
     buatIdOtomatis,

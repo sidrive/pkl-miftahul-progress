@@ -1,19 +1,28 @@
 <template>
   <div class="page-section">
-    <!-- Header Judul & Tombol Tambah Aset (Khusus Admin 1 & Superadmin) -->
+    <!-- Header Judul & Tombol Aksi (Khusus Admin 1 & Superadmin) -->
     <div class="page-header">
       <div>
         <h2 class="page-title">Daftar Aset ({{ asetStore.daftarAset.length }})</h2>
         <p class="page-subtitle">Kelola seluruh aset beserta status ketersediaannya</p>
       </div>
-      <DsButton
-        v-if="bisaKelolaAset"
-        variant="primary"
-        size="medium"
-        @click="bukaModalTambahAset"
-      >
-        + Tambah Aset
-      </DsButton>
+      <div v-if="bisaKelolaAset" class="page-header-actions">
+        <DsButton
+          variant="secondary"
+          size="medium"
+          :disabled="asetStore.daftarAset.length === 0"
+          @click="modalUnduhQrMassalTerbuka = true"
+        >
+          Unduh QR Massal
+        </DsButton>
+        <DsButton
+          variant="primary"
+          size="medium"
+          @click="bukaModalTambahAset"
+        >
+          + Tambah Aset
+        </DsButton>
+      </div>
     </div>
 
     <!-- Notifikasi Sukses Tambah Aset -->
@@ -223,6 +232,17 @@
       v-model="modalTambahAsetTerbuka"
       @saved="setelahTambahAset"
     />
+
+    <!-- Modal Popup Unduh QR Code Massal (ZIP / PDF) -->
+    <QrBatchDownloadModal
+      v-if="bisaKelolaAset"
+      v-model="modalUnduhQrMassalTerbuka"
+      title="Unduh QR Code Aset"
+      subtitle="Pilih satu, beberapa, atau seluruh aset untuk diunduh sebagai ZIP (PNG) atau PDF siap cetak"
+      :items="daftarItemQrAset"
+      label-item="aset"
+      nama-file-dasar="QR-Aset-SIMASET"
+    />
   </div>
 </template>
 
@@ -239,6 +259,7 @@ import DsInput from '../components/Ds/DsInput.vue'
 import DsSelect from '../components/Ds/DsSelect.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 import FormAsetModal from '../components/FormAsetModal.vue'
+import QrBatchDownloadModal from '../components/QrBatchDownloadModal.vue'
 
 // 1. Inisialisasi route, router, Pinia store aset & peminjaman, formatter, & hak akses
 const route = useRoute()
@@ -248,7 +269,7 @@ const peminjamanStore = usePeminjamanStore()
 const { formatTanggal } = useFormat()
 const { bisaKelolaAset } = useAuth()
 
-// 2. State untuk loading, pencarian, filter status/kondisi, paginasi, & modal tambah aset
+// 2. State untuk loading, pencarian, filter status/kondisi, paginasi, & modal
 const isLoading = ref(true)
 const isFiltering = ref(false)
 const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -258,8 +279,10 @@ const halamanAwalQuery = Number(route.query.page)
 const halamanAktif = ref(Number.isInteger(halamanAwalQuery) && halamanAwalQuery > 0 ? halamanAwalQuery : 1)
 const itemPerHalaman = 5
 const modalTambahAsetTerbuka = ref(false)
+const modalUnduhQrMassalTerbuka = ref(false)
 const pesanSukses = ref('')
 
+// 3. Helper status filter aktif & pengecekan log perbaikan / peminjaman aktif
 const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
 )
@@ -270,7 +293,6 @@ const labelFilterAktif = computed(() => {
   return filterStatus.value
 })
 
-// Helper status perbaikan aktif (menunggu Admin Aset vs sedang diperbaiki Admin Aset)
 function infoPerbaikanAktif(idAset) {
   const log = peminjamanStore.daftarPeminjaman.find(
     (p) =>
@@ -297,7 +319,6 @@ function isSedangDiperbaiki(item) {
   return item?.status === 'Perbaikan' && !isMenungguPerbaikan(item)
 }
 
-// Helper cek informasi peminjaman aktif & status melewati estimasi kembali
 function infoPinjamAktif(idAset) {
   const aktif = peminjamanStore.peminjamanAktifByAset(idAset)
   if (!aktif) return null
@@ -312,7 +333,7 @@ function infoPinjamAktif(idAset) {
   }
 }
 
-// 3. Pilihan dropdown status & kondisi rusak ringan
+// 4. Pilihan dropdown status & kondisi rusak ringan
 const opsiFilterStatus = computed(() => {
   const daftar = asetStore.daftarAset
   const totalSemua = daftar.length
@@ -341,7 +362,37 @@ function ambilNomorKode(id) {
   return match ? parseInt(match[1], 10) : 0
 }
 
-// 4. Fungsi penyaring & pengurutan daftar aset
+// 5. Susun daftar item & isi teks QR Aset untuk modal Unduh QR Massal (ZIP / PDF)
+const daftarItemQrAset = computed(() => {
+  const urutKode = [...asetStore.daftarAset].sort((a, b) => {
+    const selisihNomor = ambilNomorKode(a.id) - ambilNomorKode(b.id)
+    if (selisihNomor !== 0) return selisihNomor
+    return String(a.id).localeCompare(String(b.id))
+  })
+
+  return urutKode.map((item) => {
+    const tglBeli = item.tanggalBeli ? formatTanggal(item.tanggalBeli) : '-'
+    const isiQr = [
+      `Kode Aset: ${item.id}`,
+      `Nama Aset: ${item.nama}`,
+      `Kategori: ${item.kategori || '-'}`,
+      `Nomor Seri: ${item.nomorSeri || '-'}`,
+      `Lokasi: ${item.lokasi || '-'}`,
+      `Tanggal Pembelian: ${tglBeli}`,
+      `Spesifikasi: ${item.keterangan || '-'}`
+    ].join('\n')
+
+    return {
+      kode: item.id,
+      nama: item.nama,
+      grup: item.kategori || 'Lainnya',
+      keterangan: `${item.kategori || '-'}${item.lokasi ? ' • ' + item.lokasi : ''}`,
+      isiQr
+    }
+  })
+})
+
+// 6. Fungsi penyaring & pengurutan daftar aset pada tabel utama
 function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   const hasil = asetStore.daftarAset.filter((item) => {
@@ -379,6 +430,7 @@ function jalankanFilter(pertahankanHalaman = false) {
   }
 }
 
+// 7. Handler tombol reset filter, tambah aset, & buka halaman detail
 function resetFilter() {
   kataKunci.value = ''
   filterStatus.value = 'Semua'
@@ -406,6 +458,7 @@ function bukaDetailAset(idAset) {
   })
 }
 
+// 8. Muat data awal & aktifkan watcher sinkronisasi realtime serta debounce pencarian
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
@@ -415,7 +468,6 @@ onMounted(() => {
   }, 300)
 })
 
-// Sinkronisasi realtime: otomatis perbarui isi tabel saat data aset/peminjaman berubah dari browser lain
 watch(
   () => [asetStore.daftarAset, peminjamanStore.daftarPeminjaman],
   () => {
@@ -434,6 +486,7 @@ watch([kataKunci, filterStatus], () => {
   }, 250)
 })
 
+// 9. Potong daftar aset tersaring sesuai halaman aktif (5 data per halaman)
 const asetPerHalaman = computed(() => {
   const mulai = (halamanAktif.value - 1) * itemPerHalaman
   return asetTersaring.value.slice(mulai, mulai + itemPerHalaman)
@@ -455,6 +508,13 @@ function labelStatusItem(item) {
 </script>
 
 <style scoped>
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .kode-aset-wrap {
   display: inline-flex;
   align-items: center;

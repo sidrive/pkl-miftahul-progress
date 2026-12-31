@@ -1,11 +1,23 @@
 <template>
   <div class="page-section">
+    <!-- Header Judul & Tombol Aksi (Khusus Admin 3 & Superadmin) -->
     <div class="page-header">
       <div>
         <h2 class="page-title">Data Karyawan ({{ daftarKaryawan.length }})</h2>
         <p class="page-subtitle">Kelola data karyawan, divisi, hak dan akses sistem</p>
       </div>
-      <DsButton variant="primary" size="medium" @click="bukaModalTambah">+ Tambah Karyawan</DsButton>
+      <div class="page-header-actions">
+        <DsButton
+          v-if="bisaKelolaKaryawan"
+          variant="secondary"
+          size="medium"
+          :disabled="daftarKaryawan.length === 0"
+          @click="modalUnduhQrMassalTerbuka = true"
+        >
+          Unduh QR Massal
+        </DsButton>
+        <DsButton variant="primary" size="medium" @click="bukaModalTambah">+ Tambah Karyawan</DsButton>
+      </div>
     </div>
 
     <div class="filter-bar">
@@ -194,12 +206,22 @@
 
         <!-- Pengaturan Password & Hapus khusus saat Mode Edit -->
         <div v-if="modeEdit" class="security-box">
-          <DsInput
-            v-model="passwordBaru"
-            label="Password Baru (Opsional — minimal 6 karakter jika diisi)"
-            type="password"
-            placeholder="Ketik sandi baru (min. 6 karakter)..."
-          />
+          <div class="password-wrapper">
+            <DsInput
+              v-model="passwordBaru"
+              label="Password Baru (Opsional — minimal 6 karakter jika diisi)"
+              :type="tampilPasswordBaru ? 'text' : 'password'"
+              placeholder="Ketik sandi baru (min. 6 karakter)..."
+            />
+            <button
+              type="button"
+              class="toggle-pass-btn"
+              :title="tampilPasswordBaru ? 'Sembunyikan password' : 'Lihat password'"
+              @click="tampilPasswordBaru = !tampilPasswordBaru"
+            >
+              {{ tampilPasswordBaru ? 'Sembunyikan' : 'Lihat' }}
+            </button>
+          </div>
           <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px;">
             <DsButton
               type="button"
@@ -214,18 +236,19 @@
               type="button"
               variant="danger"
               size="small"
-              :disabled="adalahAdminTerakhirRoleIni || sedangMenyimpan || sedangMenghapus"
-              :title="
-                adalahAdminTerakhirRoleIni
-                  ? `Minimal harus ada 1 akun ${labelRoleTampil(roleAsliEdit)} aktif`
-                  : 'Hapus karyawan ini'
-              "
+              :disabled="kunciTombolHapus || sedangMenyimpan || sedangMenghapus"
+              :title="alasanKunciTombolHapus || 'Hapus karyawan ini'"
               @click="hapusKaryawan"
             >
               Hapus Karyawan
             </DsButton>
           </div>
-          <p v-if="adalahAdminTerakhirRoleIni" class="delete-lock-hint">
+          <p v-if="sedangMeminjamAset" class="delete-lock-hint">
+            Karyawan ini tidak dapat dihapus karena masih meminjam
+            <strong>{{ pinjamanAktifKaryawanEdit.length }} aset aktif</strong>
+            ({{ daftarNamaAsetDipinjam }}). Selesaikan pengembalian aset terlebih dahulu.
+          </p>
+          <p v-else-if="adalahAdminTerakhirRoleIni" class="delete-lock-hint">
             Akun ini adalah satu-satunya <strong>{{ labelRoleTampil(roleAsliEdit) }}</strong> yang aktif (1 orang). Tambahkan karyawan baru dengan role ini terlebih dahulu jika ingin menghapus atau mengganti rolenya.
           </p>
         </div>
@@ -285,6 +308,17 @@
         </DsButton>
       </div>
     </DsModal>
+
+    <!-- Modal Popup Unduh QR Code Massal Karyawan (ZIP / PDF) -->
+    <QrBatchDownloadModal
+      v-if="bisaKelolaKaryawan"
+      v-model="modalUnduhQrMassalTerbuka"
+      title="Unduh QR Code Karyawan"
+      subtitle="Pilih satu, beberapa, atau seluruh karyawan untuk diunduh sebagai ZIP (PNG) atau PDF siap cetak"
+      :items="daftarItemQrKaryawan"
+      label-item="karyawan"
+      nama-file-dasar="QR-Karyawan-SIMASET"
+    />
   </div>
 </template>
 
@@ -292,7 +326,7 @@
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth, labelRoleTampil } from '../composables/useAuth'
-import { useKaryawan } from '../composables/useKaryawan'
+import { useKaryawan, rapikanNamaDivisi } from '../composables/useKaryawan'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
@@ -301,6 +335,7 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsCombobox from '../components/Ds/DsCombobox.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
+import QrBatchDownloadModal from '../components/QrBatchDownloadModal.vue'
 
 // 1. Ambil route, router, composable auth & karyawan, serta store peminjaman
 const route = useRoute()
@@ -357,13 +392,16 @@ watch(halamanAktif, () => {
   router.replace({ query: susunQueryHalaman() })
 })
 
-// 3. State untuk kontrol modal (mode tambah/edit, konfirmasi hapus, proteksi role minimal 1 orang, & input khusus)
+// 3. State untuk kontrol modal (tambah/edit, konfirmasi hapus, unduh QR massal, proteksi role, & password)
 const modalTerbuka = ref(false)
 const modalHapusTerbuka = ref(false)
+const modalUnduhQrMassalTerbuka = ref(false)
 const modeEdit = ref(false)
 const kodeAsliEdit = ref('')
+const namaAsliEdit = ref('')
 const roleAsliEdit = ref('staff')
 const passwordBaru = ref('')
+const tampilPasswordBaru = ref(false)
 const errorModal = ref('')
 const suksesModal = ref('')
 const sedangMenyimpan = ref(false)
@@ -378,11 +416,54 @@ const sedangEditAkunSendiri = computed(() => {
   return Boolean(userAktif.value && userAktif.value.kode === kodeAsliEdit.value)
 })
 
+// Deteksi apakah karyawan yang diedit masih memiliki pinjaman aset aktif
+const pinjamanAktifKaryawanEdit = computed(() => {
+  if (!modeEdit.value || !kodeAsliEdit.value) return []
+  return peminjamanStore.peminjamanAktifByKaryawan(kodeAsliEdit.value, namaAsliEdit.value)
+})
+
+const sedangMeminjamAset = computed(() => pinjamanAktifKaryawanEdit.value.length > 0)
+
+const daftarNamaAsetDipinjam = computed(() =>
+  pinjamanAktifKaryawanEdit.value
+    .map((p) => `${p.namaAset} (${p.kodeAset})`)
+    .join(', ')
+)
+
 // Deteksi apakah akun yang diedit merupakan satu-satunya pemegang role admin tersebut
 const adalahAdminTerakhirRoleIni = computed(() => {
   if (!modeEdit.value) return false
   const roleTarget = String(roleAsliEdit.value || 'staff').toLowerCase()
   return isRoleAdminWajibAda(roleTarget) && hitungJumlahRole(roleTarget) <= 1
+})
+
+// Kunci tombol Hapus Karyawan jika masih meminjam aset, akun sendiri, non-Superadmin edit Superadmin, atau admin terakhir
+const kunciTombolHapus = computed(() => {
+  if (!modeEdit.value) return false
+  if (sedangMeminjamAset.value) return true
+  if (sedangEditAkunSendiri.value) return true
+  if (roleAktif.value !== 'superadmin' && String(roleAsliEdit.value).toLowerCase() === 'superadmin') {
+    return true
+  }
+  if (adalahAdminTerakhirRoleIni.value) return true
+  return false
+})
+
+const alasanKunciTombolHapus = computed(() => {
+  if (!modeEdit.value) return ''
+  if (sedangMeminjamAset.value) {
+    return `Karyawan masih meminjam ${pinjamanAktifKaryawanEdit.value.length} aset aktif`
+  }
+  if (sedangEditAkunSendiri.value) {
+    return 'Akun yang sedang dipakai login tidak dapat dihapus'
+  }
+  if (roleAktif.value !== 'superadmin' && String(roleAsliEdit.value).toLowerCase() === 'superadmin') {
+    return 'Akun Superadmin tidak dapat dihapus oleh Admin Karyawan'
+  }
+  if (adalahAdminTerakhirRoleIni.value) {
+    return `Minimal harus ada 1 akun ${labelRoleTampil(roleAsliEdit.value)} aktif`
+  }
+  return ''
 })
 
 // Kunci dropdown role jika edit akun sendiri, edit Superadmin oleh non-Superadmin, atau admin terakhir
@@ -434,14 +515,6 @@ const formLengkap = computed(() => {
   return namaOk && kodeOk && emailOk && divisiOk && alamatOk && sandiOk
 })
 
-// Helper merapikan teks & mencegah duplikat beda huruf besar/kecil pada divisi
-function rapikanNilaiDenganDaftar(nilaiInput, daftarAcuan) {
-  const bersih = String(nilaiInput || '').trim().replace(/\s+/g, ' ')
-  if (!bersih) return ''
-  const sama = daftarAcuan.find((item) => item.toLowerCase() === bersih.toLowerCase())
-  return sama || bersih
-}
-
 // Saran divisi untuk DsCombobox di dalam modal Tambah / Edit Karyawan
 const divisiSaranTersaring = computed(() => {
   const kata = String(form.divisi || '').trim().toLowerCase()
@@ -471,7 +544,41 @@ const opsiRoleTersedia = computed(() => {
   return opsiRole.filter((item) => item.value !== 'superadmin')
 })
 
-// 6. Fungsi menyaring data (pertahankanHalaman = true agar setelah simpan Edit tetap di halaman asal)
+// 6. Susun daftar item & isi teks QR Karyawan untuk modal Unduh QR Massal (ZIP / PDF)
+function ambilNomorKodeKaryawan(kode) {
+  const match = String(kode || '').match(/(\d+)/)
+  return match ? parseInt(match[1], 10) : 0
+}
+
+const daftarItemQrKaryawan = computed(() => {
+  const urutKode = [...daftarKaryawan.value].sort((a, b) => {
+    const selisihNomor = ambilNomorKodeKaryawan(a.kode) - ambilNomorKodeKaryawan(b.kode)
+    if (selisihNomor !== 0) return selisihNomor
+    return String(a.kode).localeCompare(String(b.kode))
+  })
+
+  return urutKode.map((item) => {
+    const emailTampil = item.email || `${item.kode.toLowerCase()}@simaset.id`
+    const isiQr = [
+      `Kode Karyawan: ${item.kode}`,
+      `Nama: ${item.nama}`,
+      `Divisi: ${item.divisi || '-'}`,
+      `Role: ${labelRoleTampil(item.role)}`,
+      `Email: ${emailTampil}`,
+      `Alamat: ${item.alamat || '-'}`
+    ].join('\n')
+
+    return {
+      kode: item.kode,
+      nama: item.nama,
+      grup: item.divisi || 'Tanpa Divisi',
+      keterangan: `${item.divisi || '-'} • ${labelRoleTampil(item.role)}`,
+      isiQr
+    }
+  })
+})
+
+// 7. Fungsi menyaring data (pertahankanHalaman = true agar setelah simpan Edit tetap di halaman asal)
 function jalankanFilter(pertahankanHalaman = false) {
   const query = kataKunci.value.trim().toLowerCase()
   karyawanTersaring.value = daftarKaryawan.value.filter((item) => {
@@ -499,13 +606,13 @@ function jalankanFilter(pertahankanHalaman = false) {
   router.replace({ query: susunQueryHalaman() })
 }
 
-// 7. Fungsi reset filter untuk tombol di Empty State & tombol reset khusus HP
+// 8. Fungsi reset filter untuk tombol di Empty State & tombol reset khusus HP
 function resetFilter() {
   kataKunci.value = ''
   filterDivisi.value = 'Semua'
 }
 
-// 8. Muat data saat halaman pertama kali dibuka sambil memulihkan halaman aktif dari URL
+// 9. Muat data saat halaman pertama kali dibuka sambil memulihkan halaman aktif dari URL
 onMounted(() => {
   setTimeout(() => {
     muatKaryawan()
@@ -515,7 +622,7 @@ onMounted(() => {
   }, 500)
 })
 
-// 9. Pantau perubahan input pencarian atau filter divisi (debounce 300ms)
+// 10. Pantau perubahan input pencarian atau filter divisi (debounce 300ms)
 let timerFilter = null
 watch([kataKunci, filterDivisi], () => {
   isFiltering.value = true
@@ -526,13 +633,13 @@ watch([kataKunci, filterDivisi], () => {
   }, 300)
 })
 
-// 10. Potong daftar karyawan tersaring sesuai halaman aktif (5 data per halaman)
+// 11. Potong daftar karyawan tersaring sesuai halaman aktif (5 data per halaman)
 const karyawanPerHalaman = computed(() => {
   const mulai = (halamanAktif.value - 1) * itemPerHalaman
   return karyawanTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 11. Susun opsi dropdown filter (dengan jumlah karyawan tiap divisi) secara dinamis
+// 12. Susun opsi dropdown filter (dengan jumlah karyawan tiap divisi) secara dinamis
 const opsiFilterDivisi = computed(() => {
   const daftar = daftarKaryawan.value
   return [
@@ -544,7 +651,7 @@ const opsiFilterDivisi = computed(() => {
   ]
 })
 
-// 12. Tentukan warna badge pill berdasarkan role karyawan
+// 13. Tentukan warna badge pill berdasarkan role karyawan
 function warnaRole(role) {
   const r = String(role || '').toLowerCase()
   if (r === 'superadmin') return 'status-pill--blue'
@@ -554,10 +661,11 @@ function warnaRole(role) {
   return 'status-pill--gray'
 }
 
-// 13. Buka modal untuk Tambah Karyawan & reset seluruh state form agar bersih
+// 14. Buka modal untuk Tambah Karyawan & reset seluruh state form agar bersih
 function bukaModalTambah() {
   modeEdit.value = false
   kodeAsliEdit.value = ''
+  namaAsliEdit.value = ''
   roleAsliEdit.value = 'staff'
   errorModal.value = ''
   suksesModal.value = ''
@@ -575,13 +683,16 @@ function bukaModalTambah() {
     password: '123456'
   })
   passwordBaru.value = ''
+  tampilPasswordBaru.value = false
   modalTerbuka.value = true
 }
 
-// 14. Buka modal untuk Edit Karyawan & isi form dengan data karyawan yang diklik
+// 15. Buka modal untuk Edit Karyawan & isi form dengan data karyawan yang diklik
 function bukaModalEdit(item) {
+  peminjamanStore.muatPeminjaman()
   modeEdit.value = true
   kodeAsliEdit.value = item.kode
+  namaAsliEdit.value = item.nama
   roleAsliEdit.value = String(item.role || 'staff').toLowerCase()
   errorModal.value = ''
   suksesModal.value = ''
@@ -590,15 +701,17 @@ function bukaModalEdit(item) {
   sedangMenghapus.value = false
   Object.assign(form, {
     ...item,
+    divisi: rapikanNamaDivisi(item.divisi, daftarDivisiUnik.value),
     role: String(item.role || 'staff').toLowerCase(),
     email: item.email || `${item.kode.toLowerCase()}@simaset.id`,
     password: item.password || '123456'
   })
   passwordBaru.value = ''
+  tampilPasswordBaru.value = false
   modalTerbuka.value = true
 }
 
-// 15. Validasi dan simpan data (baik mode Tambah maupun mode Edit)
+// 16. Validasi dan simpan data (baik mode Tambah maupun mode Edit)
 async function simpanKaryawan() {
   if (sedangMenyimpan.value || sedangMenghapus.value) return
   errorModal.value = ''
@@ -613,7 +726,7 @@ async function simpanKaryawan() {
     return
   }
 
-  const divisiFinal = rapikanNilaiDenganDaftar(form.divisi, daftarDivisiUnik.value)
+  const divisiFinal = rapikanNamaDivisi(form.divisi, daftarDivisiUnik.value)
   if (!divisiFinal) {
     errorModal.value = 'Nama divisi wajib dipilih atau diisi.'
     return
@@ -717,15 +830,16 @@ async function simpanKaryawan() {
   }
 }
 
-// 16. Reset password karyawan ke default "123456" dan tampilkan info di dalam modal
+// 17. Reset password karyawan ke default "123456" dan tampilkan info di dalam modal
 function resetPasswordKaryawan() {
   form.password = '123456'
   passwordBaru.value = ''
+  tampilPasswordBaru.value = false
   errorModal.value = ''
   suksesModal.value = `Password ${form.nama} siap direset ke "123456". Klik "Simpan Data" untuk menerapkan.`
 }
 
-// 17. Validasi proteksi sebelum membuka modal konfirmasi hapus karyawan
+// 18. Validasi proteksi sebelum membuka modal konfirmasi hapus karyawan
 function hapusKaryawan() {
   if (sedangEditAkunSendiri.value) {
     errorModal.value = 'Akun yang sedang dipakai login tidak dapat dihapus!'
@@ -743,11 +857,12 @@ function hapusKaryawan() {
   }
 
   peminjamanStore.muatPeminjaman()
-  const masihMeminjam = peminjamanStore.daftarPeminjaman.some(
-    (p) => p.kodePeminjam === kodeAsliEdit.value && p.status === 'Dipinjamkan'
+  const pinjamanAktif = peminjamanStore.peminjamanAktifByKaryawan(
+    kodeAsliEdit.value,
+    namaAsliEdit.value
   )
-  if (masihMeminjam) {
-    errorModal.value = `Karyawan ${form.nama} tidak dapat dihapus karena masih memiliki aset yang sedang dipinjam.`
+  if (pinjamanAktif.length > 0) {
+    errorModal.value = `Karyawan ${form.nama} tidak dapat dihapus karena masih memiliki ${pinjamanAktif.length} aset yang sedang dipinjam.`
     return
   }
 
@@ -755,7 +870,7 @@ function hapusKaryawan() {
   modalHapusTerbuka.value = true
 }
 
-// 18. Menjalankan penghapusan karyawan setelah dikonfirmasi melalui DsModal
+// 19. Menjalankan penghapusan karyawan setelah dikonfirmasi melalui DsModal
 async function eksekusiHapusKaryawan() {
   if (sedangMenghapus.value) return
   sedangMenghapus.value = true
@@ -778,6 +893,13 @@ async function eksekusiHapusKaryawan() {
 </script>
 
 <style scoped>
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .cell-user { display: flex; align-items: center; gap: 12px; }
 .cell-avatar { width: 36px; height: 36px; border-radius: 8px; background-color: #eff6ff; color: #2563eb; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .action-group {
@@ -817,6 +939,36 @@ async function eksekusiHapusKaryawan() {
 }
 
 .security-box { padding: 12px 14px; margin-bottom: 16px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+
+.password-wrapper {
+  position: relative;
+}
+
+.password-wrapper :deep(input) {
+  padding-right: 98px;
+}
+
+.toggle-pass-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  z-index: 2;
+  background-color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2563eb;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+
+.toggle-pass-btn:hover {
+  text-decoration: underline;
+  background-color: #eff6ff;
+}
+
 .role-lock-hint {
   margin: -4px 0 4px 0;
   font-size: 0.78rem;
